@@ -1,0 +1,27 @@
+# --- Python ---
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# --- Secrets ---
+# .env holds the VLM API key. .env.example IS tracked (it is the template) and is
+# not matched by this pattern.
+.env
+.env.local
+
+# --- Build artifacts ---
+# The visual catalog index: build_index.py writes embedding vectors + a FAISS
+# index here, which is hundreds of MB of binary. Previously unignored, so the
+# first index build on a repo that got committed would have staged the whole blob.
+data/
+
+# --- Editor / OS ---
+.DS_Store
+.idea/
+.vscode/
+
+# --- Node (frontend is currently static files, no build step) ---
+node_modules/
+benchmark/labelling*.html

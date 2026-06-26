@@ -1,0 +1,74 @@
+# Fashion Search Agent — Python dependencies.
+#
+# Setup:
+#   python3 -m venv venv
+#   ./venv/bin/pip install -r requirements.txt
+#   ./venv/bin/playwright install chromium      # see "Tier-2 fetch" below
+#
+# Versions use `~=` (compatible release): patch/minor updates allowed, major
+# pinned. Nothing here was pinned before, which made any published benchmark
+# number unreproducible — `torch` and `transformers` in particular change
+# behaviour across majors.
+#
+# Verified on Python 3.14 / macOS arm64 (MPS). Pins marked (*) are the current
+# release rather than a version confirmed to run in this environment, because
+# they were missing from the venv entirely — see the Marqo note.
+
+# --- Web layer ---------------------------------------------------------------
+fastapi~=0.138.1
+uvicorn~=0.49.0
+python-multipart~=0.0.32     # multipart/form-data image upload
+pydantic~=2.13.4
+
+# --- VLM client (OpenAI-compatible: Gemini / OpenRouter / OpenAI) -------------
+openai~=2.44.0
+python-dotenv~=1.2.2
+
+# --- HTTP + parsing ----------------------------------------------------------
+httpx~=0.28.1
+beautifulsoup4~=4.15.0
+
+# --- Vision / embeddings -----------------------------------------------------
+torch~=2.12.1
+torchvision~=0.27.1
+transformers~=5.13.0
+pillow~=12.2.0
+numpy~=2.5.1
+
+# Required by Marqo-FashionSigLIP, the model embedding_ranker lists FIRST. It
+# loads via `trust_remote_code` and imports open_clip + ftfy at module scope, so
+# WITHOUT THESE THE PRIMARY MODEL SILENTLY DOES NOT LOAD: the ranker falls
+# through its priority list to FashionCLIP and only prints one line to stdout.
+# They were previously described as "recommended but not strictly required",
+# which is how nobody noticed the primary model had never once run.
+open_clip_torch~=3.3.0       # (*)
+ftfy~=6.3.1                  # (*)
+sentencepiece~=0.2.2         # (*)
+protobuf~=7.35.1             # (*)
+
+# --- Vector index (own-catalog reverse image search) -------------------------
+# Genuinely optional: CatalogIndex falls back to a pure-NumPy cosine scan, which
+# is correct and just slower.
+faiss-cpu~=1.14.3            # (*)
+
+# --- Tier-2 fetch: headless browser ------------------------------------------
+# Used by fetch_engine.render_get() for JS-rendered marketplaces (Flipkart,
+# Ajio, Savana) and to get past bot walls that block the plain HTTP client.
+# Installing the package is not enough — you must also fetch the browser:
+#     ./venv/bin/playwright install chromium
+# Without it the pipeline degrades to HTTP-only scraping QUIETLY, so if
+# Flipkart/Ajio suddenly return nothing, check this first.
+#
+# This line previously read `ht` — a truncation of `playwright`. Because `ht` is
+# a real PyPI package (a heat-transfer library), `pip install -r` SUCCEEDED
+# while installing unrelated thermodynamics code and never installing
+# playwright. Everyone who followed this file ran a quietly weaker system than
+# the author did. A loud failure would have been better; a wrong success is the
+# worst case.
+playwright~=1.61.0
+
+# --- Test / dev --------------------------------------------------------------
+# The suite is stdlib unittest and needs no pytest:
+#     cd backend && ../venv/bin/python -m unittest discover -s app/tests
+# pytest is here for -k filtering and better failure diffs.
+pytest~=9.1.1                # (*)
