@@ -1,0 +1,13 @@
+{
+  "type": "logistic",
+  "model": "patrickjohncyh/fashion-clip",
+  "model_provenance": "INFERRED, not recorded at fit time. This file (2026-07-08) predates the version of calibrate_clip.py that stamps active_model_id() (2026-07-09), so it was written without a model field -- which made embedding_ranker reject it on every load and fall back to the linear default, silently. FashionCLIP is inferred because Marqo-FashionSigLIP cannot load without open_clip_torch+ftfy, neither of which was installed, and the fitted (a,b) match the FashionCLIP fit on record. Re-run calibrate_clip.py to replace this with a recorded stamp.",
+  "a": 7.3956,
+  "b": -4.2813,
+  "fitted_on": {
+    "positives": 24,
+    "hard_negatives": 48
+  },
+  "method": "same-product multi-photo positives vs same-search hard negatives, query side FASHN-segmented",
+  "known_limitations": "Fitted and evaluated on the same 72 pairs with no holdout. In-sample Mann-Whitney AUC is 0.708 and the best single-threshold accuracy is 0.722 against a 0.667 majority baseline, so separation between same-product and same-style is weak: the curve maps the negatives median to 0.625 and the positives median to 0.717. This is the measured motivation for the VLM verification stage, not a defect to hide. Re-fit with a train/test split before quoting any figure from it."
+}
