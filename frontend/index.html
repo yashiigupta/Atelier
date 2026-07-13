@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atelier — snap it, find it, cop it</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="logo">
+                <span class="logo-mark">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2C7 6 6 10 12 12c6 2 5 6 0 10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                </span>
+                <h1>ATE<span>LIER</span></h1>
+                <span class="badge" id="app-version">—</span>
+            </div>
+        </header>
+
+        <main class="app-content">
+            <!-- ================= SEARCH (hero landing + chat) ================= -->
+            <section class="tab-panel active" id="panel-search"
+                     tabindex="0">
+
+                <!-- Landing (hero + usp + how + stats) -->
+                <div id="landing">
+                    <div class="hero" id="hero">
+                        <div class="hero-copy">
+                            <!-- Was "AUTONOMOUS MULTI-AGENT SHOPPING". There is no agent
+                                 loop here: planner.execute_search is a fixed five-stage
+                                 pipeline and the "agents" are asyncio.gather over N
+                                 instances of one class. Claiming otherwise invites a
+                                 reader to look for a tool loop, not find one, and
+                                 discount the parts that ARE good — the two-stage
+                                 cheap-then-expensive visual rank in particular. -->
+                            <span class="eyebrow">VISUAL SEARCH ACROSS INDIAN MARKETPLACES</span>
+                            <h2 class="hero-title">Snap it.<br><span class="grad-text">Find it.</span> Cop it.</h2>
+                            <p class="hero-sub">See a fit you love on a reel, a celeb, a Pinterest save? Drop the pic — or just describe it — and Atelier hunts down every piece across <span data-mkt-count>6</span> Indian marketplaces with match scores and honest receipts.</p>
+                            <button class="btn btn-primary hero-cta" id="btn-start-chat" type="button">Try Atelier — start searching →</button>
+                            <div class="hero-stats" id="hero-stats">
+                                <!-- No default number. This slot showed a hardcoded 90% that came
+                                     from a SELF-GRADED proxy metric, rendered as though it were
+                                     measured accuracy. It now stays blank until a benchmark run
+                                     produces a ground-truth-verified figure. -->
+                                <div class="stat"><b id="stat-acc">—</b><span>verified top-1*</span></div>
+                                <div class="stat"><b data-mkt-count>6</b><span>marketplaces</span></div>
+                                <div class="stat"><b>top-5</b><span>options / piece</span></div>
+                            </div>
+                            <p class="stat-fine" id="stat-fine">*verified top-1 on the human-labelled benchmark set (benchmark/ in the repo).</p>
+                        </div>
+                        <div class="hero-visual">
+                            <img src="/static/assets/hero.avif" alt="fashion editorial"
+                                 onerror="this.style.display='none';this.parentElement.classList.add('img-empty');">
+                            <span class="img-hint">Add HD image → <code>frontend/assets/hero.avif</code></span>
+                        </div>
+                    </div>
+
+                    <div class="usp-row">
+                        <!-- Rewritten to describe what the pipeline ACTUALLY does. This
+                             claimed "our own FashionSigLIP index matches by pixels", which
+                             was false twice over: the catalog index has never been built
+                             (so gather_index_candidates() always returns nothing), and the
+                             active embedding model is FashionCLIP, not SigLIP. What is
+                             real — and is the genuinely interesting part — is that every
+                             candidate photo is embedded and visually compared before any
+                             ranking, so weak listing text can't eliminate a good match. -->
+                        <div class="usp-card"><div class="usp-ic">🔎</div><h4>Matched on pixels, not just words</h4><p>Every candidate photo from every marketplace is embedded with FashionCLIP and compared to your image, so a piece still surfaces when the listing is worded differently. The closest few then get a detailed visual double-check.</p></div>
+                        <div class="usp-card"><div class="usp-ic">🧩</div><h4>Whole-outfit decomposition</h4><p>One photo → every piece found separately. Kurta, jeans, bag, shoes — each gets its own hunt.</p></div>
+                        <div class="usp-card"><div class="usp-ic">🎯</div><h4>Top-5 varied options</h4><p>Not one link — the best match, a budget pick, and a design-first pick, so you actually get to choose.</p></div>
+                        <div class="usp-card"><div class="usp-ic">🫱</div><h4>Honest by design</h4><p>Colour off? We say so and pivot to design. Every match shows a FARS score and the reasoning — no false 100%s.</p></div>
+                    </div>
+
+                    <div class="how-row">
+                        <span class="card-eyebrow">HOW IT WORKS</span>
+                        <div class="how-steps">
+                            <div class="how-step"><span class="how-n">1</span><div><h5>Show or tell</h5><p>Attach a pic, or type “white tee with japanese text + light blue jeans”.</p></div></div>
+                            <div class="how-step"><span class="how-n">2</span><div><h5>Set your vibe</h5><p>Budget, colour flexibility, how many options per piece.</p></div></div>
+                            <div class="how-step"><span class="how-n">3</span><div><h5>Cop it</h5><p>Options stream in per piece across <span data-mkt-count>6</span> marketplaces, each with a buy link.</p></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat (revealed on CTA) -->
+                <div class="chat-shell" id="chat-shell" style="display:none;">
+                    <!-- role=log + aria-live: this element receives the ENTIRE output
+                         of the app (progress messages and every product result) via
+                         streamed DOM appends. Without a live region none of it was
+                         announced, so the whole product was unusable with a screen
+                         reader. "polite" so results don't interrupt mid-sentence. -->
+                    <div class="chat-log" id="chat-log" role="log"
+                         aria-live="polite" aria-relevant="additions text"
+                         aria-label="Search conversation and results"></div>
+
+                    <form class="chat-composer" id="chat-form" autocomplete="off">
+                        <input type="file" id="chat-file" accept="image/*" hidden>
+                        <button type="button" class="composer-btn" id="chat-attach" title="Attach an outfit image" aria-label="Attach image">
+                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        </button>
+                        <label class="sr-only" for="chat-text">Describe the garment you are looking for</label>
+                        <input type="text" id="chat-text" name="chat-text"
+                               placeholder="Describe what you want, or attach an image…">
+                        <button type="submit" class="composer-btn send" id="chat-send" title="Send" aria-label="Send">
+                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="app-footer">
+            <!-- Named the wrong model: Marqo-FashionSigLIP is reachable via
+                 FSA_EMBEDDING_MODEL but is not the default (it has no fitted
+                 calibration). Filled from /api/vision/capabilities so it always
+                 reports the model actually in use. -->
+            <p>Atelier © 2026 · FastAPI · <span id="footer-model">local embeddings</span> · FARS ranking</p>
+        </footer>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
