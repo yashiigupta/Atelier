@@ -1,0 +1,278 @@
+[
+  {
+    "query_id": 1,
+    "category": "Kurta Set",
+    "color": "Rust Orange",
+    "fabric": "Cotton",
+    "pattern": "Printed",
+    "fit": "Anarkali",
+    "sleeve": "Three Quarter",
+    "neckline": "Round",
+    "length": "Calf",
+    "gender": "Women",
+    "target_price": 800,
+    "query_image_url": "https://m.media-amazon.com/images/I/61nsA178KZL._AC_UL320_.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.amazon.in/Maae-aTTire-rust-orange-Anarkali-style-featuring/dp/B0GHS5NTFM",
+      "https://www.flipkart.com/jugnu-printed-kurta-palazzo-dupatta-set/p/itma0e7713a52353",
+      "https://www.flipkart.com/jugnu-printed-kurta-palazzo-dupatta-set/p/itma85dcf038a2ca",
+      "https://www.flipkart.com/jugnu-printed-kurta-palazzo-dupatta-set/p/itm55c807acfa414",
+      "https://www.flipkart.com/kalyan-enterprises-printed-anarkali-kurta-bottom-dupatta-set/p/itmd915551f380c0"
+    ],
+    "related_product_urls": [
+      "https://www.amazon.in/dp/B0GSG86KVV",
+      "https://www.amazon.in/AK-TEWANIWomens-Embroidery-Anarkali-Orange-XL/dp/B0GSW836V6"
+    ],
+    "notes": "Fill known_product_urls with the exact/near-exact purchasable listings (e.g. the Klosia Anarkali set) to enable VERIFIED accuracy."
+  },
+  {
+    "query_id": 2,
+    "category": "Jeans",
+    "color": "Blue",
+    "fabric": "Denim",
+    "pattern": "Solid",
+    "fit": "Straight",
+    "sleeve": null,
+    "neckline": null,
+    "length": "Regular",
+    "gender": "Women",
+    "target_price": 800,
+    "query_image_url": "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=600",
+    "bounding_box": [
+      0.1,
+      0.2,
+      0.9,
+      0.8
+    ],
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.flipkart.com/steple-denims-straight-fit-women-blue-jeans/p/itmade3207007bb7"
+    ],
+    "notes": ""
+  },
+  {
+    "query_id": 3,
+    "category": "Sandals",
+    "color": "Brown",
+    "fabric": "Leather",
+    "pattern": "Solid",
+    "fit": null,
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": 400,
+    "query_image_url": "https://m.media-amazon.com/images/I/61xbZ75u1XL._AC_UL960_.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.amazon.in/Leather-Kolhapuri-Sandals-Footwear-Numeric/dp/B0FMBC1M4D",
+      "https://www.amazon.in/Leather-Kolhapuri-Sandals-Footwear-Numeric/dp/B0FMBCWP46",
+      "https://www.amazon.in/Leather-Kolhapuri-Sandals-Footwear-Numeric/dp/B0FMB9S4XC",
+      "https://www.amazon.in/Leather-Kolhapuri-Sandals-Footwear-Numeric/dp/B0FMB5X2HG"
+    ],
+    "related_product_urls": [
+      "https://www.myntra.com/sandals/ortho+club/ortho-club-women-brown-synthetic-leather-sandals/36273741/buy",
+      "https://www.flipkart.com/zoom-shoes-genuine-leather-comfortable-adjustable-ankle-straps-dailywear-women-casual/p/itmdbe0f9749f425",
+      "https://www.amazon.in/dp/B0H8Z3ZTWR"
+    ],
+    "notes": "Query image is the real Amazon listing (brown leather kolhapuri sandals, ~\u20b9497), so the exact product is purchasable by construction. Previous Unsplash image showed blue floral heels and contradicted these attributes \u2014 replaced 2026-07-31."
+  },
+  {
+    "query_id": 4,
+    "category": "Shirt",
+    "color": "White",
+    "fabric": "Cotton",
+    "pattern": "Solid",
+    "fit": "Regular",
+    "sleeve": "Long",
+    "neckline": "Collar",
+    "length": "Regular",
+    "gender": "Men",
+    "target_price": 700,
+    "query_image_url": "https://assets.myntassets.com/assets/images/2026/MARCH/23/OUSPHPbM_94c8db1faaac44c7a5d7874c735ac42f.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.myntra.com/shirts/invictus/invictus-men-white-cotton-solid-regular-fit-formal-shirt/39922431/buy",
+      "https://www.amazon.in/TOVIYA-Casual-Button-Regular-Sleeves/dp/B0GXVK6TPD",
+      "https://www.flipkart.com/ramraj-cotton-men-solid-formal-white-shirt/p/itm2b2ddbb60fcbb",
+      "https://www.flipkart.com/tyzlo-men-solid-formal-white-shirt/p/itm9e88cc519d0dc",
+      "https://www.flipkart.com/roadster-men-solid-casual-white-shirt/p/itmc0e39644bf013",
+      "https://www.flipkart.com/voroxy-men-solid-formal-white-shirt/p/itm136e60f198bc1",
+      "https://www.flipkart.com/almora-men-solid-casual-white-shirt/p/itmbe49290642f56",
+      "https://www.myntra.com/shirts/roadster/roadster-men-white-classic-regular-fit-cotton-casual-shirt/17091614/buy"
+    ],
+    "related_product_urls": [
+      "https://www.myntra.com/shirts/ramraj/ramraj-men-white-cotton-linen-casual-shirt/20918418/buy"
+    ],
+    "notes": "Query image is the real Myntra listing (INVICTUS men white cotton solid regular fit formal shirt, ~\u20b9488), so the exact product is purchasable by construction. Previous Unsplash image showed a grey chambray heart-print shirt and contradicted these attributes \u2014 replaced 2026-07-31."
+  },
+  {
+    "query_id": 5,
+    "category": "Saree",
+    "color": "Green",
+    "fabric": "Georgette",
+    "pattern": "Floral",
+    "fit": null,
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": 1500,
+    "query_image_url": null,
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.myntra.com/sarees/moda+rapido/moda-rapido-women-green--black-floral-saree/18482862/buy",
+      "https://www.amazon.in/Vipul-Georgette-Digital-Printed-Saree_87933/dp/B0H5WGFBGX",
+      "https://www.amazon.in/Dwiza-Enterprise-Embroidered-Saree-Unstitched/dp/B0B7WYP6Z7",
+      "https://www.myntra.com/sarees/kalini/kalini-lime-green-floral-chiffon-saree-unstiched-blouse/42282581/buy",
+      "https://www.amazon.in/SAMAH-Womens-Georgette-Saree-3289S113N_Green/dp/B0CHS58RGP"
+    ],
+    "related_product_urls": [
+      "https://www.myntra.com/sarees/anouk/anouk-sea-green-floral-satin-saree/16846766/buy",
+      "https://www.myntra.com/sarees/green+pears/green-pears-floral-fusion-banarasi-saree/44052708/buy",
+      "https://www.myntra.com/sarees/all+about+you/all-about-you-women-green-floral-printed-georgette-blouse-piece--sarees/40766937/buy",
+      "https://www.myntra.com/sarees/anouk/anouk-green-floral-embroidered-organza-saree/23401136/buy"
+    ],
+    "notes": "Add a query_image_url (a saree photo) + known_product_urls to make this a visual + verified query."
+  },
+  {
+    "query_id": 6,
+    "category": "Co-ord Set",
+    "color": "Beige",
+    "fabric": "Linen",
+    "pattern": "Solid",
+    "fit": "Relaxed",
+    "sleeve": "Short",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": 1800,
+    "query_image_url": null,
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/gap-casual-solid-women-beige-top/p/itm37ce61d72da22",
+      "https://www.flipkart.com/sanskrutihomes-women-solid-beige-night-suit-set/p/itm5fc56c9669d96",
+      "https://www.myntra.com/co-ords/miss+mosa+by+akanksha/miss-mosa-by-akanksha--beige-bodrum-linen-co-ord-set/32641580/buy"
+    ],
+    "related_product_urls": [
+      "https://www.flipkart.com/chane-luxe-women-solid-printed-casual-beige-shirt/p/itm1392396152cf5",
+      "https://www.flipkart.com/sanskrutihomes-women-solid-beige-night-suit-set/p/itm82ddf3bf3d6a8",
+      "https://www.flipkart.com/plush-women-solid-beige-top-shorts-set/p/itm2caf63be02c9f",
+      "https://www.myntra.com/co-ords/ganga/ganga-beige-and-sesame-linen-co-ord-set/33181900/buy"
+    ],
+    "notes": "Western co-ord set. Add image + labels."
+  },
+  {
+    "query_id": 7,
+    "category": "Kurti",
+    "color": "Lavender",
+    "fabric": "Cotton",
+    "pattern": "Chikankari",
+    "fit": "Straight",
+    "sleeve": "Three Quarter",
+    "neckline": "Round",
+    "length": "Calf",
+    "gender": "Women",
+    "target_price": 900,
+    "query_image_url": null,
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/himaira-women-chikan-embroidery-straight-kurta/p/itmac7dbc2965de7",
+      "https://www.flipkart.com/sevachikankari-women-chikan-embroidery-straight-kurta/p/itm813433de68796",
+      "https://www.myntra.com/kurtis/ada/ada-lavender--white-ethnic-motifs-embroidered-chikankari-handloom-kurti/16872612/buy"
+    ],
+    "related_product_urls": [
+      "https://www.flipkart.com/prititex-women-chikan-embroidery-straight-kurta/p/itm4df9946174b5f",
+      "https://www.flipkart.com/chikirpolo-women-chikan-embroidery-straight-kurta/p/itme520487bbde7f",
+      "https://www.myntra.com/kurtis/kalini/kalini-women-lavender-pure-cotton-kurti/36689450/buy",
+      "https://www.flipkart.com/beautybeats-women-chikan-embroidery-straight-kurta/p/itm95cf731c355a0",
+      "https://www.flipkart.com/sevachikankari-women-chikan-embroidery-straight-kurta/p/itm57ed5256bf4c1"
+    ],
+    "notes": "Standalone kurti (NOT a set) \u2014 checks that a single top is not force-merged."
+  },
+  {
+    "query_id": 8,
+    "category": "Heels",
+    "color": "Black",
+    "fabric": null,
+    "pattern": "Solid",
+    "fit": null,
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": 1200,
+    "query_image_url": null,
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.amazon.in/Shoetopia-Stylish-Ankle-Heeled-Sandals/dp/B0CBMSGB81",
+      "https://www.amazon.in/Shoetopia-Patent-Multi-Heeled-Sandals/dp/B0CBMNS68K",
+      "https://www.amazon.in/Shoetopia-Buckles-Heeled-Sandals-Insta/dp/B0BSC8VQCP",
+      "https://www.myntra.com/heels/metro/metro-womens-black-cross-straps-wedge-sandals-with-buckles/16330396/buy"
+    ],
+    "related_product_urls": [
+      "https://www.amazon.in/Shoetopia-Womens-Girls-Heeled-Sandals/dp/B09GNBLHY3"
+    ],
+    "notes": "Footwear category coverage."
+  },
+  {
+    "query_id": 9,
+    "category": "Kurta Set",
+    "color": "Blue",
+    "fabric": "Cotton",
+    "pattern": "Solid",
+    "fit": "Straight",
+    "sleeve": "Full",
+    "neckline": "Mandarin",
+    "length": "Knee",
+    "gender": "Men",
+    "target_price": 1500,
+    "query_image_url": null,
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/kraft-india-men-kurta-salwar-dupatta-set/p/itm251ab64a9f017",
+      "https://www.flipkart.com/bankey-bihari-men-kurta-pant-set/p/itmdebb23a7b3723",
+      "https://www.myntra.com/kurta-sets/kisah/kisah-men-navy-blue--white-kurta-with-churidar--shawl/18225798/buy",
+      "https://www.flipkart.com/gntrends-men-kurta-pant-set/p/itm729f5b54c9141",
+      "https://www.flipkart.com/sarkar-men-kurta-pyjama-dupatta-set/p/itmfe8ef2d44fc4b"
+    ],
+    "related_product_urls": [
+      "https://www.flipkart.com/desivibes-men-kurta-pant-dupatta-set/p/itmd79990a90c380",
+      "https://www.amazon.in/Ethnic-Bay-Jacquard-Embroidered-MKSET2500/dp/B0H98BVYJV"
+    ],
+    "notes": "Menswear ethnic set \u2014 checks gender gate + set handling for men."
+  },
+  {
+    "query_id": 10,
+    "category": "Dress",
+    "color": "Red",
+    "fabric": "Crepe",
+    "pattern": "Solid",
+    "fit": "Bodycon",
+    "sleeve": "Sleeveless",
+    "neckline": "V-Neck",
+    "length": "Knee",
+    "gender": "Women",
+    "target_price": 1600,
+    "query_image_url": null,
+    "bounding_box": [
+      0.15,
+      0.3,
+      0.85,
+      0.7
+    ],
+    "known_product_urls": [
+      "https://www.flipkart.com/yu-pantaloons-women-bodycon-red-above-knee-mid-thigh-length-dress/p/itm090f2401d9831",
+      "https://www.flipkart.com/beatnik-women-bodycon-red-above-knee-mid-thigh-length-dress/p/itmda5a35bc1dfc0"
+    ],
+    "related_product_urls": [
+      "https://www.flipkart.com/alekya-women-bodycon-red-below-knee-dress/p/itmc192cdd2ce9b0",
+      "https://www.flipkart.com/athena-women-bodycon-red-below-knee-dress/p/itmd84467df36a42",
+      "https://www.flipkart.com/newba-women-bodycon-red-below-knee-dress/p/itm2c35db5b59862",
+      "https://www.flipkart.com/aayu-women-bodycon-red-below-knee-dress/p/itm04c0a79cadf18",
+      "https://www.flipkart.com/strong-brave-women-bodycon-red-above-knee-mid-thigh-length-dress/p/itm7135d005263d1"
+    ],
+    "notes": "Multi-person edge case: use a two-person photo and set the bounding_box to the target person so the crop picks the right instance."
+  }
+]

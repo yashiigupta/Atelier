@@ -1,0 +1,7 @@
+{
+  "_instructions": [
+    "Hand-measured baseline numbers. Fill in after running the manual protocol in BENCHMARK.md.",
+    "Keys starting with '_' are ignored by the runner. Every other key becomes a named baseline in results.json.",
+    "Use the SAME query images from test_queries.json. top1/top3 are fractions over the queries actually tested (n_queries)."
+  ]
+}

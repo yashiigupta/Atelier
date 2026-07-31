@@ -1,0 +1,28 @@
+{
+  "Google Lens": {
+    "top1": 0.8,
+    "top3": 1.0,
+    "n_queries": 15,
+    "query_ids": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "mean_search_time_s": null,
+    "measured_on": "2026-08-01",
+    "judges": "AI first-pass from screenshots, human-verified (owner)",
+    "notes": "Same 15 real-world query photos as Q11-Q25 (visual queries only; Q1-Q10 predate this session). Uploaded manually in the owner's browser; screenshots archived. Relevant = same category+colour+style AND purchasable in India; Pinterest/YouTube/Instagram results skipped. Misses: Q11 (first result Amazon.ca, not purchasable in India), Q15 (first result wrong colour), Q21 (first result men's). Search time not stopwatch-measured; results rendered in a few seconds."
+  }
+}

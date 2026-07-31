@@ -1,0 +1,348 @@
+[
+  {
+    "query_id": 11,
+    "category": "Dress",
+    "color": "Black",
+    "fabric": null,
+    "pattern": "Polka Dot",
+    "fit": "Fitted",
+    "sleeve": "Sleeveless",
+    "neckline": null,
+    "length": "Midi",
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q11.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/sanibstyle-women-fit-flare-black-maxi-full-length-dress/p/itm9c9afe3676d16"
+    ],
+    "related_product_urls": [
+      "https://www.amazon.in/Shyammc-Black-Polka-Printed-Womens/dp/B074SZDDLZ",
+      "https://www.amazon.in/Sheeway-Georgette-Elegant-Stylish-Comfortable/dp/B0H655WZ9L",
+      "https://www.flipkart.com/sanibstyle-women-fit-flare-black-maxi-full-length-dress/p/itm482d1261b1e44",
+      "https://www.flipkart.com/shiva-trends-women-high-low-black-midi-calf-length-dress/p/itm90c6c1e87cd6f",
+      "https://www.flipkart.com/ms-taken-women-fit-flare-black-knee-length-dress/p/itmb850fcd1ef708"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Real Pinterest mirror selfie: black slip midi dress with small white polka/ditsy print, worn with black cropped cardigan. Target = the dress."
+  },
+  {
+    "query_id": 12,
+    "category": "Kurti",
+    "color": "Black",
+    "fabric": null,
+    "pattern": "Floral",
+    "fit": null,
+    "sleeve": "Long",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q12.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.amazon.in/Vastrayalaya-venture-Printed-Straight-Sleeves/dp/B0H7N2K5F5"
+    ],
+    "related_product_urls": [
+      "https://www.amazon.in/SANGOURI-Cotton-Printed-Sleeves-Stylish/dp/B0GPQK8F8T",
+      "https://www.amazon.in/ALENJAN-Floral-Square-Breathable-Relaxed/dp/B0GRBJT1ZX",
+      "https://www.amazon.in/SHREE-SAKHI-CREATION-Printed-Anarkali/dp/B0GZHJB8K7",
+      "https://www.amazon.in/ALENJAN-Floral-Square-Breathable-Relaxed/dp/B0GRBRKT27"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Black longline kurti/top with silver-grey floral print and side slits, worn with wide-leg jeans and yellow heels. Target = the kurti."
+  },
+  {
+    "query_id": 13,
+    "category": "Shirt",
+    "color": "Beige",
+    "fabric": "Linen",
+    "pattern": "Striped",
+    "fit": "Oversized",
+    "sleeve": "Long",
+    "neckline": "Collar",
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q13.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.myntra.com/shirts/h%26m/hm-linen-shirt/40538441/buy",
+      "https://www.myntra.com/shirts/h%26m/hm-oversized-linen-shirt/42531838/buy"
+    ],
+    "related_product_urls": [
+      "https://www.myntra.com/shirts/the+souled+store/the-souled-store-women-oversized-fit-stripes-beige-shirts/37959780/buy",
+      "https://www.ajio.com/gap-striped-long-sleeve-relaxed-fit-linen-blend-shirt/p/442711392_khaki",
+      "https://www.myntra.com/shirts/here%26now/herenow-women-beige-striped-casual-shirt/36296417/buy",
+      "https://www.myntra.com/shirts/jolene.club/joleneclub-beige-classic-fit-linen-shirt/36206041/buy"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Beige/cream pinstriped oversized linen shirt. Target = the shirt."
+  },
+  {
+    "query_id": 14,
+    "category": "Kurta Set",
+    "color": "White",
+    "fabric": null,
+    "pattern": "Floral",
+    "fit": "A-Line",
+    "sleeve": "Three Quarter",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q14.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.amazon.in/BLACK-TEETAR-Printed-Straight-Palazzo/dp/B0GRTYT8BV",
+      "https://www.amazon.in/BLACK-TEETAR-Printed-Straight-Palazzo/dp/B0GRTY3GY5"
+    ],
+    "related_product_urls": [
+      "https://www.amazon.in/LAXMIBAA-Embroidered-Embroidery-Straight-Matching/dp/B0H871R31F",
+      "https://www.amazon.in/Aradhika-Printed-Dupatta-Breathable-Regular/dp/B0GSG6NVZQ"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Off-white A-line kurta set with green-blue floral print and matching pants, street photo."
+  },
+  {
+    "query_id": 15,
+    "category": "Sweater",
+    "color": "Grey",
+    "fabric": null,
+    "pattern": "Solid",
+    "fit": "Fitted",
+    "sleeve": "Long",
+    "neckline": "Turtleneck",
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q15.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/tokyo-talkies-woven-turtle-neck-casual-women-grey-sweater/p/itma283ee54945d6",
+      "https://www.amazon.in/Allen-Solly-Womens-Sweater-Grey/dp/B0FMYHW37S"
+    ],
+    "related_product_urls": [],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Charcoal grey ribbed turtleneck sweater, worn with jeans and burgundy boots. Target = the sweater."
+  },
+  {
+    "query_id": 16,
+    "category": "Kurta Set",
+    "color": "Indigo Blue",
+    "fabric": "Cotton",
+    "pattern": "Block Print",
+    "fit": "Straight",
+    "sleeve": "Sleeveless",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q16.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.amazon.in/KLOSIA-womens-Anarkali-Dupatta-Riya_Blue_M_Blue_M/dp/B0B7G55FH9",
+      "https://www.flipkart.com/loom-n-bloom-printed-kurta-trouser-pant-dupatta-set/p/itmfbeda33997188",
+      "https://www.flipkart.com/rivaa-women-kurti-pant-dupatta-set/p/itm24fe53a1f3d59",
+      "https://www.amazon.in/Harnyra-Handloom-Dupatta-Festive-Regular/dp/B0H1PLZWQG"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Indigo blue block-print sleeveless kurta with matching palazzo and dupatta."
+  },
+  {
+    "query_id": 17,
+    "category": "Kurta Set",
+    "color": "Pink",
+    "fabric": null,
+    "pattern": "Chikankari",
+    "fit": "Straight",
+    "sleeve": "Long",
+    "neckline": "V-Neck",
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q17.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/khianza-floral-print-kurta-palazzo-dupatta-set/p/itmd43508a1c3c73"
+    ],
+    "related_product_urls": [
+      "https://www.myntra.com/kurta-sets/peachmode/peachmode-women-ethnic-motifs-embroidered-regular-chikankari-kurta-with-sharara--with-dupatta/42736534/buy"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Blush pink chikankari kurta with matching palazzo/sharara and dupatta."
+  },
+  {
+    "query_id": 18,
+    "category": "Saree",
+    "color": "Maroon",
+    "fabric": "Silk",
+    "pattern": "Ajrakh Print",
+    "fit": null,
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q18.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.amazon.in/NIRLABH-Viscose-Designer-Original-Unstitched/dp/B0HB3YC62W",
+      "https://www.myntra.com/sarees/mitera/mitera-ajrak-block-zari-art-silk-designer-block-print-saree/44476355/buy",
+      "https://www.amazon.in/SAREE-MALL-Paisley-Unstitched-Maroon_MOHAR202A_HS/dp/B0CXMBSBJ9"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Maroon ajrakh-print silk saree with navy printed pallu (celebrity photo)."
+  },
+  {
+    "query_id": 19,
+    "category": "Saree",
+    "color": "Pink",
+    "fabric": "Organza",
+    "pattern": "Embellished",
+    "fit": null,
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q19.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.flipkart.com/anouk-embellished-bollywood-organza-saree/p/itm502d9ee2ed240",
+      "https://www.flipkart.com/tasrika-embellished-bollywood-organza-saree/p/itm53a2ae0dcb272",
+      "https://www.flipkart.com/anouk-embellished-bollywood-organza-saree/p/itm9f199942dda85",
+      "https://www.flipkart.com/jay-ambey-fabrics-embellished-bollywood-organza-saree/p/itm0767c816afccc",
+      "https://www.flipkart.com/sareemall-embellished-bollywood-organza-saree/p/itm70988f6f73342",
+      "https://www.myntra.com/sarees/anouk/anouk-pink-solid-organza--sarees/36581299/buy"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Pink sheer organza saree with multicolour floral sequin/embroidery work."
+  },
+  {
+    "query_id": 20,
+    "category": "Top",
+    "color": "White",
+    "fabric": "Cotton",
+    "pattern": "Solid",
+    "fit": "Fitted",
+    "sleeve": "Long",
+    "neckline": "Henley",
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q20.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.myntra.com/tops/98+degree+north/98-degree-north-women-solid-white-cotton-top/30207169/buy"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). White ribbed long-sleeve henley top with snap-button placket. Target = the top."
+  },
+  {
+    "query_id": 21,
+    "category": "Trousers",
+    "color": "Navy Blue",
+    "fabric": null,
+    "pattern": "Checked",
+    "fit": "Wide Leg",
+    "sleeve": null,
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q21.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.myntra.com/trousers/next/next-women-checked-pleated-wide-leg-trousers/37499982/buy",
+      "https://www.myntra.com/trousers/next/next-women-checked-wide-leg-parallel-trousers/36287417/buy"
+    ],
+    "related_product_urls": [],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Navy-and-white plaid/checked wide-leg pajama-style pants, worn with grey henley. Target = the pants."
+  },
+  {
+    "query_id": 22,
+    "category": "Kurti",
+    "color": "Cream",
+    "fabric": null,
+    "pattern": "Printed",
+    "fit": "Straight",
+    "sleeve": "Three Quarter",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q22.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.ajio.com/bindudi-women-floral-print-straight-kurti/p/702479514_cream"
+    ],
+    "related_product_urls": [],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Cream straight kurta with large abstract blue leaf print, worn over wide-leg jeans. Target = the kurta."
+  },
+  {
+    "query_id": 23,
+    "category": "Kurta Set",
+    "color": "Maroon",
+    "fabric": "Georgette",
+    "pattern": "Paisley",
+    "fit": "Anarkali",
+    "sleeve": "Long",
+    "neckline": null,
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q23.jpg",
+    "bounding_box": null,
+    "known_product_urls": [
+      "https://www.flipkart.com/j2v-clothing-anarkali-gown/p/itm2be938e80cad3",
+      "https://www.flipkart.com/rangya-women-paisley-printed-anarkali-kurta/p/itm26b724aae08e7",
+      "https://www.myntra.com/kurta-sets/kalini/kalini-paisley-printed-georgette-anarkali-kurta-with-trousers--dupatta/30448193/buy",
+      "https://www.amazon.in/KD-Organza-Anarkali-Printed-Georgette/dp/B0CR78RMGS",
+      "https://www.flipkart.com/sp-enterprise-women-kurta-dupatta-set/p/itm422b3459fd557",
+      "https://www.amazon.in/KD-Floral-Anarkali-Dupatta-Medium/dp/B0CVRNYLXM",
+      "https://www.flipkart.com/krishiv-textile-women-kurta-dupatta-set/p/itm349c3d5264edb",
+      "https://www.flipkart.com/virasat-enterprise-women-ethnic-top-dupatta-set/p/itmbe700c104ea98"
+    ],
+    "related_product_urls": [],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Maroon paisley-print flared short anarkali/frock kurta with matching dupatta."
+  },
+  {
+    "query_id": 24,
+    "category": "Top",
+    "color": "White",
+    "fabric": "Cotton",
+    "pattern": "Embroidered",
+    "fit": null,
+    "sleeve": "Long",
+    "neckline": "V-Neck",
+    "length": null,
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q24.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.amazon.in/PERFETTE-WOLLO-Sleeves-Embroidered-Regular/dp/B0F1DSRN2R"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). White embroidered v-neck blouse with puff/gathered sleeves, worn with cream linen trousers (elevator selfie). Target = the top."
+  },
+  {
+    "query_id": 25,
+    "category": "Dress",
+    "color": "Cream",
+    "fabric": null,
+    "pattern": "Floral",
+    "fit": "Bodycon",
+    "sleeve": "Sleeveless",
+    "neckline": null,
+    "length": "Midi",
+    "gender": "Women",
+    "target_price": null,
+    "query_image_url": "test_images/q25.jpg",
+    "bounding_box": null,
+    "known_product_urls": [],
+    "related_product_urls": [
+      "https://www.flipkart.com/attire-empire-women-bodycon-multicolor-midi-calf-length-dress/p/itm7b4ea93dec29b",
+      "https://www.myntra.com/dresses/stylecast/stylecast-women-floral-printed-shoulder-straps-georgette-bodycon-midi-dress/35272011/buy",
+      "https://www.myntra.com/dresses/szn/szn-floral-print-bodycon-midi-dress/37085330/buy",
+      "https://www.myntra.com/dresses/urban+suburban/urban-suburban-women-cream-floral-midi-dress/34234268/buy",
+      "https://www.flipkart.com/outzidr-women-bodycon-beige-midi-calf-length-dress/p/itm18502c37f602b"
+    ],
+    "notes": "REAL-WORLD PHOTO (Pinterest/phone screenshot, cropped). Cream bodycon midi slip dress with pink rose floral print, spaghetti straps."
+  }
+]
