@@ -11,6 +11,8 @@ let drawMode = false, isDrawing = false, drawStartPx = null;
 const prefs = { budgetText: "", colorNote: "", count: 3, strategy: "ladder" };
 const hintParts = [];              // free-text the user typed
 let flowState = "await_input";     // await_input | drawing | prefs | searching | done
+let searchEnded = false;           // set once the current search has shown its ending
+let searchSeq = 0;                 // bumped per search and on reset; older streams go quiet
 
 const ITEM_COLORS = ['#ff5a2e', '#ff9a3d', '#ff5470', '#46d19a', '#8ab4ff', '#ffc861'];
 const LABEL_COLORS = { "Best match": "#ff5a2e", "Budget pick": "#46d19a", "Design match": "#8ab4ff", "Alternative": "#ff9a3d" };
@@ -563,6 +565,8 @@ function startSearch() {
 async function runSearch() {
     if (flowState === 'searching') return;
     flowState = 'searching';
+    searchEnded = false;
+    const mySeq = ++searchSeq;
     const pieces = decomposedItems.filter(i => i.checked !== false && (i.category || '').trim());
     const bits = [prefs.budgetText, prefs.colorNote].filter(Boolean);
     const summary = `Searching for ${pieces.length} piece${pieces.length > 1 ? 's' : ''}` +
@@ -589,10 +593,16 @@ async function runSearch() {
 
     try {
         const resp = await fetch('/api/search/stream', { method: 'POST', body: fd });
-        if (!resp.ok) throw new Error(`server ${resp.status}`);
+        if (!resp.ok) {
+            const msg = await errorDetail(resp);
+            if (mySeq === searchSeq) endSearch(msg);
+            return;
+        }
         const reader = resp.body.getReader(); const dec = new TextDecoder('utf-8'); let buf = '';
         while (true) {
-            const { value, done } = await reader.read(); if (done) break;
+            const { value, done } = await reader.read();
+            if (mySeq !== searchSeq) { reader.cancel(); return; }
+            if (done) break;
             buf += dec.decode(value, { stream: true });
             const lines = buf.split('\n'); buf = lines.pop();
             for (const ln of lines) {
@@ -600,14 +610,30 @@ async function runSearch() {
                 if (t.startsWith('data: ')) { try { handleEvent(JSON.parse(t.slice(6))); } catch (err) { console.error(err); } }
             }
         }
+        endSearch('The connection closed before the search finished.');
     } catch (err) {
-        typingOff();
-        agentSay(`Something went wrong: ${escapeHtml(err.message)}. Want to try again?`);
-        newSearchButton();
+        console.error(err);
+        if (mySeq === searchSeq) endSearch('Lost connection to the server — is it still running?');
     }
 }
 
 let _lastProgressBubble = null;
+function endSearch(message) {          // idempotent: one ending per search
+    if (searchEnded) return;
+    searchEnded = true;
+    typingOff(); _lastProgressBubble = null;
+    flowState = 'done';                // typing again reruns the same pieces
+    if (message) agentSay(`⚠️ ${escapeHtml(/[.!?]$/.test(message) ? message : message + '.')} Want to try again?`);
+    newSearchButton();
+}
+async function errorDetail(resp) {
+    try {
+        const body = await resp.json();
+        if (typeof body.detail === 'string') return body.detail;
+        if (Array.isArray(body.detail) && body.detail[0] && body.detail[0].msg) return body.detail[0].msg;
+    } catch (_) { /* not JSON */ }
+    return `Server error (${resp.status}).`;
+}
 function progress(text) {
     typingOff();
     if (!_lastProgressBubble) _lastProgressBubble = bubble('agent', `<span class="progress-line">${text}</span>`);
@@ -746,7 +772,7 @@ function handleEvent(evt) {
             agentSay(`Couldn't find a confident match for <b>${escapeHtml(data.category)}</b> this time.`);
         }
     } else if (event === 'finished') {
-        typingOff();
+        if (searchEnded) return;
         const found = data && data.matches
             ? Object.values(data.matches).filter(Boolean).length : null;
         if (found === 0) {
@@ -756,12 +782,9 @@ function handleEvent(evt) {
         } else {
             agentSay("That's your haul ✨ Want it tweaked? Just tell me — like <i>“same but under ₹1000”</i> or <i>“in blue”</i>. Or start fresh below.");
         }
-        newSearchButton();
-        flowState = 'done';
+        endSearch();
     } else if (event === 'error') {
-        typingOff();
-        agentSay(`⚠️ ${escapeHtml(data.message || 'search failed')}`);
-        newSearchButton();
+        endSearch((data && data.message) || 'Search failed.');
     }
 }
 
@@ -774,6 +797,7 @@ function newSearchButton() {
     });
 }
 function resetChat() {
+    searchSeq++; typingOff();          // silence any search still streaming
     retireInteractiveCards();
     uploadedFile = null; originalImage = null; decomposedItems = []; uploadCanvas = null;
     drawMode = false; isDrawing = false; drawStartPx = null;

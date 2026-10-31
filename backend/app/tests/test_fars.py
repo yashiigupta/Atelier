@@ -1,6 +1,7 @@
 import unittest
 from app.schemas.fashion import ClothingItem, Product
 from app.tools.ranking.fars import calculate_fars_score
+from app.tools.ranking import fars
 
 class TestFARS(unittest.TestCase):
     def setUp(self):
@@ -380,9 +381,191 @@ class TestFARS(unittest.TestCase):
             visual_sim_score=0.80,
             target_price=None
         )
-        
-        # Without target price, price score should default to 1.0
-        self.assertEqual(sub_scores.price, 1.0)
+
+        # SPEC CHANGE (specs/fars-assessability.md): without a target price the
+        # component is not assessable, so it displays the neutral 0.5 rather
+        # than a misleadingly perfect 1.0. Previously asserted price == 1.0.
+        self.assertEqual(sub_scores.price, 0.5)
+        self.assertFalse(sub_scores.price_assessable)
+
+
+class TestFARSAssessability(unittest.TestCase):
+    """specs/fars-assessability.md — sub-scores expose assessability flags and
+    every unassessable component displays the neutral INAPPLICABLE_DISPLAY,
+    so consumers can distinguish 'assessed at 0.0' from 'no evidence'."""
+
+    QUERY = dict(
+        id=30, category="Kurta Set", color="Rust Orange",
+        fabric="Cotton", pattern="Printed", confidence=1.0
+    )  # note: no fit/sleeve/neckline/length -> fit is unassessable
+
+    def _product(self, title, **kw):
+        defaults = dict(brand="X", price=1200.0, url="https://a/p",
+                        image_url="i", marketplace="Amazon")
+        defaults.update(kw)
+        return Product(title=title, **defaults)
+
+    def _silent(self):
+        """Listing whose text supports none of the query attributes."""
+        return self._product("Some Ethnic Kurta Set for ladies")
+
+    @staticmethod
+    def _solid_jpg(rgb):
+        import io as _io
+        from PIL import Image
+        b = _io.BytesIO()
+        Image.new("RGB", (120, 120), rgb).save(b, format="JPEG")
+        return b.getvalue()
+
+    # Behavior 1: schema flags exist and default True, so existing
+    # constructors (e.g. the gender-gate zero return) remain valid.
+    def test_flags_exist_and_default_true(self):
+        from app.schemas.fashion import FARSSubScores
+        sub = FARSSubScores(visual=0.0, color=0.0, fabric=0.0, pattern=0.0,
+                            fit=0.0, price=0.0, availability=0.0, total=0.0)
+        for flag in ("color_assessable", "fabric_assessable",
+                     "pattern_assessable", "fit_assessable",
+                     "price_assessable"):
+            self.assertTrue(getattr(sub, flag), f"{flag} should default True")
+
+    # Behavior 2 + 3: silent title, no pixel evidence -> colour unassessable,
+    # displayed as the neutral 0.5 (was a mismatch-looking 0.0).
+    def test_silent_colour_is_unassessable_and_neutral(self):
+        q = ClothingItem(**self.QUERY)
+        sub = calculate_fars_score(q, self._silent(), visual_sim_score=0.8)
+        self.assertFalse(sub.color_assessable)
+        self.assertEqual(sub.color, 0.5)
+
+    # Behavior 4: a stated wrong colour is a REAL assessed 0.0, not neutral.
+    def test_stated_wrong_colour_is_assessable_zero(self):
+        q = ClothingItem(**self.QUERY)
+        sub = calculate_fars_score(
+            q, self._product("Women Navy Blue Kurta Pant Dupatta Set"),
+            visual_sim_score=0.8)
+        self.assertTrue(sub.color_assessable)
+        self.assertEqual(sub.color, 0.0)
+
+    # Behavior 4: a fired RGB valve is evidence -> assessable 0.0 even though
+    # the title says nothing about colour.
+    def test_rgb_valve_makes_colour_assessable(self):
+        q = ClothingItem(**self.QUERY)
+        sub = calculate_fars_score(
+            q, self._silent(), visual_sim_score=0.8, visual_verified=False,
+            crop_bytes=self._solid_jpg((200, 30, 30)),      # red crop
+            product_bytes=self._solid_jpg((45, 75, 185)))   # blue product
+        self.assertTrue(sub.color_assessable)
+        self.assertEqual(sub.color, 0.0)
+
+    # Edge case: multi-colour query where only the PHOTO provides evidence.
+    def test_pixel_evidence_makes_multicolour_assessable(self):
+        import io as _io
+        from PIL import Image
+        im = Image.new("RGB", (120, 120), (110, 70, 40))    # brown
+        for y in range(120):
+            for x in range(60, 120):
+                im.putpixel((x, y), (240, 240, 240))         # white half
+        b = _io.BytesIO(); im.save(b, format="JPEG")
+        q = ClothingItem(id=31, category="Shoes", color="brown and white",
+                         gender="Men", confidence=1.0)
+        sub = calculate_fars_score(
+            q, self._product("Men Casual Shoes"), visual_sim_score=0.6,
+            product_bytes=b.getvalue())
+        self.assertTrue(sub.color_assessable)
+
+    # Behavior 2: fabric/pattern flags track the applicability decision that
+    # already drives renormalization.
+    def test_fabric_pattern_flags_track_applicability(self):
+        q = ClothingItem(**self.QUERY)
+        silent = calculate_fars_score(q, self._silent(), visual_sim_score=0.8)
+        self.assertFalse(silent.fabric_assessable)
+        self.assertFalse(silent.pattern_assessable)
+        self.assertEqual(silent.fabric, 0.5)
+        self.assertEqual(silent.pattern, 0.5)
+
+        stated = calculate_fars_score(
+            q, self._product("Women Silk Solid Kurta Set"), visual_sim_score=0.8)
+        self.assertTrue(stated.fabric_assessable)
+        self.assertEqual(stated.fabric, 0.0)   # silk vs cotton: real mismatch
+        self.assertTrue(stated.pattern_assessable)
+        self.assertEqual(stated.pattern, 0.0)  # solid vs printed: real mismatch
+
+    # Behavior 3: query states no fit info -> unassessable, neutral 0.5
+    # (was a misleadingly perfect 1.0).
+    def test_no_fit_info_is_unassessable_and_neutral(self):
+        q = ClothingItem(**self.QUERY)
+        sub = calculate_fars_score(q, self._silent(), visual_sim_score=0.8)
+        self.assertFalse(sub.fit_assessable)
+        self.assertEqual(sub.fit, 0.5)
+
+    def test_fit_stated_in_query_is_assessable(self):
+        q = ClothingItem(id=32, category="Kurti", color="Blue",
+                         fit="Straight", confidence=1.0)
+        sub = calculate_fars_score(
+            q, self._product("Women Blue Straight Kurti"), visual_sim_score=0.8)
+        self.assertTrue(sub.fit_assessable)
+        self.assertEqual(sub.fit, 1.0)
+
+    # Behavior 5: the gender-gate early return is a real all-zero verdict.
+    def test_gender_gate_verdict_is_fully_assessed(self):
+        q = ClothingItem(**dict(self.QUERY, gender="Women"))
+        sub = calculate_fars_score(
+            q, self._product("Men Cotton Kurta Set"), visual_sim_score=0.9)
+        self.assertEqual(sub.total, 0.0)
+        for flag in ("color_assessable", "fabric_assessable",
+                     "pattern_assessable", "fit_assessable",
+                     "price_assessable"):
+            self.assertTrue(getattr(sub, flag))
+
+    # Non-goal guard: display values must NOT leak into the total. Only
+    # visual (0.35) and availability (0.05) are assessable here, so the
+    # renormalized total is fully determined by them.
+    def test_total_unchanged_by_neutral_displays(self):
+        q = ClothingItem(**self.QUERY)
+        sub = calculate_fars_score(q, self._silent(), visual_sim_score=0.8)
+        expected = (0.35 * 0.8 + 0.05 * 1.0) / 0.40
+        self.assertAlmostEqual(sub.total, round(expected, 3), places=3)
+
+
+class TestFARSTotalMatchesFlags(unittest.TestCase):
+    """Invariant: total == weighted mean of the ASSESSABLE sub-scores only."""
+
+    def _product(self, title):
+        return Product(title=title, brand="X", price=1000.0, url="https://a/p",
+                       image_url="i", marketplace="Amazon")
+
+    def _expected_total(self, sub):
+        parts = [(fars.W_VISUAL, sub.visual, True),
+                 (fars.W_COLOR, sub.color, sub.color_assessable),
+                 (fars.W_FABRIC, sub.fabric, sub.fabric_assessable),
+                 (fars.W_PATTERN, sub.pattern, sub.pattern_assessable),
+                 (fars.W_FIT, sub.fit, sub.fit_assessable),
+                 (fars.W_PRICE, sub.price, sub.price_assessable),
+                 (fars.W_AVAILABILITY, sub.availability, True)]
+        used = [(w, s) for w, s, ok in parts if ok]
+        return sum(w * s for w, s in used) / sum(w for w, _ in used)
+
+    def test_total_recomputes_from_flags(self):
+        plain = ClothingItem(id=40, category="Kurti", color="Blue",
+                             fabric="Cotton", pattern="Printed", confidence=1.0)
+        fitted = ClothingItem(id=41, category="Kurti", color="Blue",
+                              fit="Straight", sleeve="Sleeveless", confidence=1.0)
+        cases = [(plain, "Some Ethnic Kurta Set for ladies", None),    # silent
+                 (plain, "Women Red Silk Solid Kurti", 1000.0),        # wrong colour
+                 (plain, "Women Blue Cotton Printed Kurti", None),     # matching
+                 (plain, "Women Blue Cotton Printed Kurti", 1500.0),   # with price
+                 (fitted, "Women Blue Straight Kurti", 800.0)]         # fit-bearing
+        for q, title, price in cases:
+            with self.subTest(title=title, price=price):
+                sub = calculate_fars_score(q, self._product(title),
+                                           visual_sim_score=0.8, target_price=price)
+                self.assertAlmostEqual(sub.total, self._expected_total(sub), places=2)
+
+    def test_literal_colour_not_in_synonyms_keeps_full_score(self):
+        q = ClothingItem(id=42, category="Saree", color="Silver", confidence=1.0)
+        sub = calculate_fars_score(
+            q, self._product("Women Silver Embellished Saree"), visual_sim_score=0.8)
+        self.assertEqual(sub.color, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -41,6 +41,11 @@ class FARSSubScores(BaseModel):
     price: float   # 5%
     availability: float # 5%
     total: float
+    color_assessable: bool = True
+    fabric_assessable: bool = True
+    pattern_assessable: bool = True
+    fit_assessable: bool = True
+    price_assessable: bool = True
 
 
 class ProductMatch(BaseModel):

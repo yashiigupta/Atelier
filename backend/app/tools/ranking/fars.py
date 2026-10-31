@@ -500,6 +500,9 @@ def calculate_fars_score(
                 color_score = min(color_score, RGB_VERIFIED_COLOR_CAP)
                 color_applicable = True
 
+    if not color_applicable and color_score == 0.0:
+        color_score = INAPPLICABLE_DISPLAY   # display only; excluded from the total
+
     # 3. Fabric Match (15%)
     # Applicability: a component only counts toward the total when we can
     # actually assess it. If the product text never states a fabric we CANNOT
@@ -538,7 +541,7 @@ def calculate_fars_score(
             # else: product silent on pattern -> not assessable -> excluded
 
     # 5. Fit & Silhouette Match (10%)
-    fit_score = 1.0
+    fit_score = INAPPLICABLE_DISPLAY
     fit_applicable = False
     fit_elements = []
     if query_item.fit:
@@ -587,7 +590,7 @@ def calculate_fars_score(
     # average-RGB colour valve above against a real image comparison.
 
     # 6. Price Match (5%) — only assessable when a target price is supplied.
-    price_score = 1.0
+    price_score = INAPPLICABLE_DISPLAY
     price_applicable = False
     if target_price and target_price > 0:
         price_applicable = True
@@ -598,7 +601,7 @@ def calculate_fars_score(
     avail_score = 1.0 if product.availability else 0.0
 
     # Calculate Total FARS Score with renormalization over ASSESSABLE
-    # components only. Visual, color and availability are always assessable.
+    # components only. Visual and availability are always assessable.
     components = [
         (W_VISUAL, visual_score, True),
         (W_COLOR, color_score, color_applicable),
@@ -622,5 +625,10 @@ def calculate_fars_score(
         fit=round(fit_score, 3),
         price=round(price_score, 3),
         availability=round(avail_score, 3),
-        total=round(total_score, 3)
+        total=round(total_score, 3),
+        color_assessable=color_applicable,
+        fabric_assessable=fabric_applicable,
+        pattern_assessable=pattern_applicable,
+        fit_assessable=fit_applicable,
+        price_assessable=price_applicable,
     )
