@@ -126,6 +126,11 @@
         </footer>
     </div>
 
+    <!-- The score rings' gradient, defined once (style.css: stroke: url(#cyanGrad)).
+         Zero-size rather than display:none, which would stop the gradient rendering. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff4d2e"/><stop offset="100%" stop-color="#ff9a3d"/></linearGradient></defs>
+    </svg>
     <script src="/static/app.js"></script>
 </body>
 </html>

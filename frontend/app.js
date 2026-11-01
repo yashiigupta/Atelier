@@ -714,6 +714,7 @@ async function runSearch(onlyIds = null) {   // onlyIds: rerun just these pieces
         (prefs.budgetText ? `, ${prefs.budgetText}` : '') +
         `, ${prefs.count} option${prefs.count > 1 ? 's' : ''} each — across ${MARKETPLACES.length || 6} marketplaces. Sit tight, this takes a moment ⏳`;
     agentSay(summary);
+    startTracker();
     typingOn();
 
     const hint = searchHint();
@@ -758,16 +759,81 @@ async function runSearch(onlyIds = null) {   // onlyIds: rerun just these pieces
     }
 }
 
-let _lastProgressBubble = null;
 function endSearch(message) {          // idempotent: one ending per search
     if (searchEnded) return;
     searchEnded = true;
-    typingOff(); _lastProgressBubble = null;
+    stopTracker(message ? 'failed' : 'done');
+    typingOff();
     flowState = 'done';                // typing again reruns the same pieces
     if (message) agentSay(`⚠️ ${escapeHtml(/[.!?]$/.test(message) ? message : message + '.')} Want to try again?`);
     if (Object.keys(lastResults).length) refineChips();
     newSearchButton();
 }
+
+// ---- step tracker: one "Search progress" card per search ----
+const STEPS = ['Prepare crops', 'Search marketplaces', 'Rank', 'Verify', 'Done'];
+const STATE_TEXT = { pending: '', active: 'in progress…', done: '✓ done', skipped: 'skipped', failed: 'stopped' };
+let tracker = null;   // the running search's tracker, or null when none is running
+
+function startTracker() {
+    stopTracker();
+    const row = document.createElement('div');
+    row.className = 'msg agent tracker-row';
+    row.innerHTML = `<span class="avatar">S</span><div class="bubble tracker">
+        <div class="tracker-head"><b>Search progress</b> <span class="tracker-time">0s</span></div>
+        <ol class="tracker-steps">${STEPS.map(s => `<li>${s} <span class="tracker-state"></span></li>`).join('')}</ol>
+        <ul class="tracker-pieces"></ul></div>`;
+    chatLog.appendChild(row);
+    const started = Date.now();
+    const timeEl = row.querySelector('.tracker-time');
+    const tick = () => { timeEl.textContent = `${Math.floor((Date.now() - started) / 1000)}s`; };
+    tracker = { row, tick, current: 0, seen: new Set([0]), pieces: {}, failed: false, timer: setInterval(tick, 1000) };
+    renderTracker();
+    scrollDown();
+}
+
+// Any step reached at some point shows "done"; an unreached one is "skipped" if
+// the search has moved past it, else "pending".
+function renderTracker() {
+    const { current, seen, failed } = tracker;
+    tracker.row.querySelectorAll('.tracker-steps li').forEach((li, i) => {
+        const st = i === current ? (failed ? 'failed' : i === 4 ? 'done' : 'active')
+                 : seen.has(i) ? 'done' : i > current ? 'pending' : 'skipped';
+        li.className = st;
+        li.querySelector('.tracker-state').textContent = STATE_TEXT[st];
+    });
+}
+
+// Each round is Search -> Rank -> Verify, so a new round moves the step back to Search.
+// With several pieces it shows the stage most recently reported by any of them.
+function setStage(i) {
+    if (!tracker) return;
+    tracker.seen.add(i);
+    tracker.current = i;
+    renderTracker();
+}
+
+// One line per piece (keyed by item id), showing its latest status.
+function trackPiece(id, text) {
+    if (!tracker) return;
+    let li = tracker.pieces[id];
+    if (!li) {
+        li = tracker.pieces[id] = document.createElement('li');
+        tracker.row.querySelector('.tracker-pieces').appendChild(li);
+    }
+    li.textContent = text;   // textContent: server text is never parsed as HTML
+}
+
+// outcome: 'done', 'failed', or nothing (just stop the clock).
+function stopTracker(outcome) {
+    if (!tracker) return;
+    clearInterval(tracker.timer);
+    tracker.tick();
+    if (outcome === 'done') setStage(4);
+    if (outcome === 'failed') { tracker.failed = true; renderTracker(); }
+    tracker = null;
+}
+
 async function errorDetail(resp) {
     try {
         const body = await resp.json();
@@ -775,12 +841,6 @@ async function errorDetail(resp) {
         if (Array.isArray(body.detail) && body.detail[0] && body.detail[0].msg) return body.detail[0].msg;
     } catch (_) { /* not JSON */ }
     return `Server error (${resp.status}).`;
-}
-function progress(text) {
-    typingOff();
-    if (!_lastProgressBubble) _lastProgressBubble = bubble('agent', `<span class="progress-line">${text}</span>`);
-    else _lastProgressBubble.innerHTML = `<span class="progress-line">${text}</span>`;
-    scrollDown();
 }
 
 // ============================================================
@@ -880,6 +940,7 @@ function renderAgentStep(itemId, category, step) {
     if (d.wrong_category) diag.push(`${d.wrong_category} wrong category`);
     if (d.wrong_gender) diag.push(`${d.wrong_gender} wrong gender`);
     if (d.already_seen) diag.push(`${d.already_seen} already seen`);
+    // colour === 0 only means a genuinely assessed mismatch: unassessable colour displays 0.5 (fars.py :503-504).
     if (step.sub_scores && step.sub_scores.colour === 0)
         diag.push('colour not matching');
     res.innerHTML = `<span class="agent-step-out">${bits.join(' · ') || 'no new candidates'}</span>`
@@ -890,22 +951,28 @@ function renderAgentStep(itemId, category, step) {
 function handleEvent(evt) {
     const { event, data } = evt;
     if (event === 'worker_spawned') {
-        _lastProgressBubble = null;
-        agentSay(`🔎 Hunting for your <b>${escapeHtml(data.category)}</b>…`);
-        typingOn();
+        setStage(1);
+        trackPiece(data.item_id, `${data.category}: searching…`);
     } else if (event === 'worker_update') {
-        // Structured agent decisions get their own timeline; everything else
-        // stays a coalescing one-line progress bubble.
+        const m = data.message || '';
+        // Planner-level notices (e.g. "Search hit the 60s time limit") have no worker_id.
+        if (data.worker_id == null) {
+            if (m) trackPiece('planner', m);
+            return;
+        }
+        const step = { search: 1, rank: 2, verify: 3 }[data.stage];   // worker.py log(stage=...)
+        if (step) setStage(step);
+        if (m) trackPiece(data.worker_id, `${data.category || ''}: ${m}`);
+        // Structured agent decisions also get their own timeline.
         if (data.agent_step) {
             typingOff();
             renderAgentStep(data.worker_id, data.category, data.agent_step);
-            return;
         }
-        const m = data.message || '';
-        if (/candidates|Round|threshold|Visually ranking|Verified/.test(m)) progress(`${escapeHtml(data.category || '')}: ${escapeHtml(m)}`);
     } else if (event === 'worker_finished') {
-        typingOff(); _lastProgressBubble = null;
+        typingOff();
         const matches = (data.matches && data.matches.length) ? data.matches : (data.match ? [data.match] : []);
+        trackPiece(data.item_id, `${data.category}: ` +
+            (data.error ? 'failed' : matches.length ? `✓ ${matches.length} option${matches.length > 1 ? 's' : ''}` :'no confident match'));
         if (matches.length) {
             lastResults[data.item_id] = { category: data.category, matches, query_crop: data.query_crop,
                                           strategy: data.strategy, trace: data.agent_trace };
@@ -942,6 +1009,7 @@ function newSearchButton() {
 }
 function resetChat() {
     searchSeq++; typingOff();          // silence any search still streaming
+    stopTracker('failed');
     retireInteractiveCards();
     uploadedFile = null; originalImage = null; decomposedItems = []; uploadCanvas = null;
     drawMode = false; isDrawing = false; drawStartPx = null;
@@ -949,7 +1017,7 @@ function resetChat() {
     // prefs.strategy is left alone: the Ladder/Agent toggle owns it.
     lastResults = {}; assistantMemory = freshMemory(); memorySeeded = false;
     Object.keys(agentTimelines).forEach(k => delete agentTimelines[k]);
-    flowState = 'await_input'; _lastProgressBubble = null;
+    flowState = 'await_input';
     agentSay("Fresh start! Drop another outfit photo and let's find it 👀");
 }
 
@@ -1011,6 +1079,29 @@ function safeImageSrc(u) {
     return safeUrl(s);
 }
 
+// "Why this match": the FARS score split into its parts.
+// [key, label, weight %, assessable-flag key]. Weights mirror fars.py W_* (:19-25).
+const FARS_ROWS = [['visual', 'Visual', 35, null], ['color', 'Colour', 20, 'color_assessable'],
+    ['fabric', 'Fabric', 15, 'fabric_assessable'], ['pattern', 'Pattern', 10, 'pattern_assessable'],
+    ['fit', 'Fit', 10, 'fit_assessable'], ['price', 'Price', 5, 'price_assessable'],
+    ['availability', 'In stock', 5, null]];
+// A 0..1 score as a whole percent, clamped to 0..100; anything non-numeric becomes 0.
+// Rounds down, like the backend's int(score * 100), so ring, rows and explanation agree.
+const pct = v => Math.max(0, Math.min(100, Math.floor(Number(v) * 100) || 0));
+
+// Only constant labels and numbers from pct() go into the HTML, so nothing here needs escaping.
+function farsBreakdownHtml(s) {
+    if (!s) return '';
+    const rows = FARS_ROWS.map(([k, label, w, flag]) => {
+        if (flag && s[flag] === false) {   // FARS left this part out of the total
+            return `<li class="fars-na"><span>${label}</span><span class="fars-w">${w}%</span><span class="fars-na-text">not assessable</span></li>`;
+        }
+        return `<li><span>${label}</span><span class="fars-w">${w}%</span><span class="fars-bar" aria-hidden="true"><span style="width:${pct(s[k])}%"></span></span><span>${pct(s[k])}%</span></li>`;
+    }).join('');
+    return `<details class="fars"><summary>Why this match</summary><ul class="fars-rows">${rows}</ul>
+        <p class="fars-note">Total ${pct(s.total)}% = weighted average of the assessable rows only.</p></details>`;
+}
+
 function optionCardHtml(m) {
     const p = m.product, dash = 176, offset = dash * (1 - m.fars_score);
     const label = m.label || "Option", lc = LABEL_COLORS[label] || "#ff9a3d";
@@ -1020,7 +1111,7 @@ function optionCardHtml(m) {
     const img = hasImg
         ? `<img src="${imgUrl}" alt="${escapeHtml(p.title)}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'img-missing\\'>Image unavailable</div>'">`
         : `<div class="img-missing">No photo</div>`;
-    const price = hasPrice ? `₹${escapeHtml(String(p.price))}` : 'Price on site';
+    const price = hasPrice ? `₹${Number(p.price).toLocaleString('en-IN')}` : 'Price on site';
     // A listing we couldn't fully read gets an explicit note instead of a blank
     // tile with a bare "—". The backend now prefers complete listings for every
     // slot, so this should be rare — but when a marketplace bot-walls its own
@@ -1042,15 +1133,15 @@ function optionCardHtml(m) {
             <div class="brand-text">${escapeHtml(p.brand)}</div>
             <h3 class="option-title">${escapeHtml(p.title)}</h3>
             <p class="option-exp">${escapeHtml(m.explanation || '')}</p>
+            ${farsBreakdownHtml(m.sub_scores)}
         </div>
         <div class="option-aside">
             <div class="score-pie-container" style="width:52px;height:52px;">
                 <svg class="score-pie-svg" width="52" height="52" viewBox="0 0 68 68">
-                    <defs><linearGradient id="cyanGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ff4d2e"/><stop offset="100%" stop-color="#ff9a3d"/></linearGradient></defs>
                     <circle class="score-bg-circle" cx="34" cy="34" r="28"/>
                     <circle class="score-progress-circle" cx="34" cy="34" r="28" stroke-dasharray="${dash}" stroke-dashoffset="${offset}"/>
                 </svg>
-                <div class="score-text" style="font-size:0.8rem;">${parseInt(m.fars_score * 100)}%</div>
+                <div class="score-text" style="font-size:0.8rem;">${pct(m.fars_score)}%</div>
             </div>
             <a href="${safeUrl(p.url)}" target="_blank" rel="noopener noreferrer"
                class="btn btn-buy option-buy">Buy</a>

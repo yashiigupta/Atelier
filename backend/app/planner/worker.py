@@ -391,16 +391,19 @@ class RetrievalWorker:
 
     def log(self, message: str, marketplace: Optional[str] = None,
             best_score: Optional[float] = None, best_match: Optional[Product] = None,
-            agent_step: Optional[Dict[str, Any]] = None):
+            agent_step: Optional[Dict[str, Any]] = None, stage: Optional[str] = None):
         """Push a progress event to the client.
 
         `agent_step` carries the agent's decision as STRUCTURED data (action,
         query, rationale, what came back) rather than only as prose inside
         `message`. The UI renders it as a reasoning timeline — without this the
         agent is invisible to a user, who would see the same result cards as the
-        deterministic ladder and have no way to tell a policy decision was made."""
+        deterministic ladder and have no way to tell a policy decision was made.
+
+        `stage` ("search", "rank" or "verify") tells the UI's step tracker which
+        part of a retrieval round has started. Sent only when given."""
         if self.event_callback:
-            self.event_callback({
+            payload = {
                 "worker_id": self.item_id,
                 "category": self.query_item.category,
                 "marketplace": marketplace,
@@ -408,7 +411,10 @@ class RetrievalWorker:
                 "best_score": best_score,
                 "best_match": best_match.model_dump() if best_match else None,
                 "agent_step": agent_step,
-            })
+            }
+            if stage:
+                payload["stage"] = stage
+            self.event_callback(payload)
 
     # ------------------------------------------------------------------ #
     # Query construction
@@ -594,6 +600,8 @@ class RetrievalWorker:
         names = [n for n in (marketplaces or self.scrapers.keys()) if n in self.scrapers]
         if not names:
             names = list(self.scrapers.keys())
+        # Every retrieval round (ladder or agent) starts here.
+        self.log(f"Searching {', '.join(names)} for '{query}'...", stage="search")
 
         mode = replay_mode()
         store = get_replay_store()
@@ -886,7 +894,8 @@ class RetrievalWorker:
             self.log(
                 f"Skipped detailed verification of {skipped_here} candidate(s) — "
                 f"the vision model is rate-limited for another "
-                f"{int(breaker.remaining_s())}s. Ranking by image similarity only."
+                f"{int(breaker.remaining_s())}s. Ranking by image similarity only.",
+                stage="verify",
             )
         return verified
 
@@ -1186,7 +1195,8 @@ class RetrievalWorker:
         using_embeddings = self.crop_bytes is not None and embedding_ranker.is_available()
         self.log(
             f"Visually ranking {len(gender_ok)} candidates with "
-            + ("image embeddings..." if using_embeddings else "text heuristics (no crop/embedding model)...")
+            + ("image embeddings..." if using_embeddings else "text heuristics (no crop/embedding model)..."),
+            stage="rank",
         )
         ranked = await self.embedding_rank(gender_ok)
 
@@ -1194,7 +1204,8 @@ class RetrievalWorker:
         verified_scores = await self.vlm_verify(ranked[:VLM_VERIFY_TOP_K])
         outcome.vlm_verified = len(verified_scores)
         if verified_scores:
-            self.log(f"Verified the top {len(verified_scores)} candidates in detail with {get_vlm_model()}.")
+            self.log(f"Verified the top {len(verified_scores)} candidates in detail with {get_vlm_model()}.",
+                     stage="verify")
 
         with self.spans.span("score", items=len(ranked)):
             for p, visual, img, emb_scored in ranked:
