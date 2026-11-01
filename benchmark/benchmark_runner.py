@@ -42,11 +42,12 @@ from datetime import datetime
 from typing import Optional
 from PIL import Image
 from app.schemas.fashion import ClothingItem, ProductMatch
-from app.planner.worker import RetrievalWorker
+from app.planner.worker import RetrievalWorker, verify_chunk_size
 from app.core.provenance import runtime_provenance
 from app.core.timing import SpanRecorder, merge_snapshots
 from app.core.vlm_breaker import get_vlm_breaker
 from app.tools.vision.verdict_cache import get_verdict_cache
+from app.tools.search.replay_store import get_replay_store
 
 try:
     from app.planner.agent import MAX_STEPS as _AGENT_MAX_STEPS, MAX_SEARCH_CALLS as _AGENT_MAX_SEARCH_CALLS
@@ -62,6 +63,79 @@ RESULTS_PATH = os.path.abspath(
 BASELINES_PATH = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "baselines.json")
 )
+# The hard split: 15 real phone/Pinterest photos (Q11-Q25). See extended/README.md.
+REALWORLD_QUERIES_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "extended", "test_queries_realworld.json")
+)
+# Named query sets. One run can evaluate several, and every per-query row
+# records which split it came from so metrics can be reported per split.
+QUERY_SPLITS = {
+    "catalog": TEST_QUERIES_PATH,
+    "realworld": REALWORLD_QUERIES_PATH,
+}
+
+
+def selected_splits() -> list:
+    """Which splits to run, from FSA_BENCHMARK_SPLITS.
+
+    Default "catalog" keeps the old behaviour (and what POST /api/benchmark/run
+    runs). "all" runs every split; otherwise a comma list such as
+    "catalog,realworld". An unknown name is an error, not silently skipped —
+    a typo should not quietly shrink the query set."""
+    raw = (os.environ.get("FSA_BENCHMARK_SPLITS") or "catalog").strip().lower()
+    if raw == "all":
+        return list(QUERY_SPLITS)
+    names = [s.strip() for s in raw.split(",") if s.strip()]
+    unknown = [s for s in names if s not in QUERY_SPLITS]
+    if unknown or not names:
+        raise ValueError(f"FSA_BENCHMARK_SPLITS={raw!r}: unknown split(s) {unknown}; "
+                         f"use 'all' or a comma list of {sorted(QUERY_SPLITS)}")
+    return names
+
+
+def load_queries(names: list) -> list:
+    """Loads the named splits into one list, tagging each query with q["split"].
+
+    Raises ValueError on a duplicate query_id: rows are paired and labelled by
+    id, so two queries sharing one would silently corrupt both."""
+    queries, seen = [], set()
+    for name in names:
+        with open(QUERY_SPLITS[name], "r") as f:
+            for q in json.load(f):
+                if q["query_id"] in seen:
+                    raise ValueError(f"duplicate query_id {q['query_id']} (split {name!r})")
+                seen.add(q["query_id"])
+                queries.append({**q, "split": name})
+    return queries
+
+
+def _local_image_path(image_ref: str) -> str:
+    """Local query image path, relative paths resolved against benchmark/ so
+    real test photos can live in benchmark/test_images/."""
+    return image_ref if os.path.isabs(image_ref) else \
+        os.path.join(os.path.dirname(__file__), image_ref)
+
+
+def missing_local_images(queries: list) -> list:
+    """Local (non-http) query images that are not on disk.
+
+    Checked BEFORE a run: a missing photo makes _load_query_crop return None,
+    which silently turns a visual query into a text-only one and drags the
+    real-photo split's numbers down for a reason unrelated to the system."""
+    missing = []
+    for q in queries:
+        ref = q.get("query_image_url")
+        if ref and not ref.startswith(("http://", "https://")) \
+                and not os.path.exists(_local_image_path(ref)):
+            missing.append(ref)
+    return missing
+
+
+def results_path() -> str:
+    """Where the report is written. FSA_BENCHMARK_OUT lets a record run and an
+    A/B run keep separate files instead of overwriting results.json. Read at
+    write time so a script can set it without re-importing this module."""
+    return os.path.abspath(os.environ.get("FSA_BENCHMARK_OUT") or RESULTS_PATH)
 
 
 def load_manual_baselines(path=None):
@@ -153,6 +227,17 @@ def build_label_map(q: dict) -> dict:
         if u:
             labels[_norm_url(u)] = GRADE_EXACT
     return labels
+
+
+def judged_urls(q: dict) -> set:
+    """Every normalized URL a human has looked at for this query: the relevant
+    ones (labels) plus `judged_irrelevant_urls`, written by label_ui.py.
+
+    Labels only list RELEVANT products, so "grade 0" cannot distinguish "judged
+    wrong" from "never shown to a labeller". This set can."""
+    judged = set(build_label_map(q))
+    judged.update(_norm_url(u) for u in (q.get("judged_irrelevant_urls") or []) if u)
+    return judged
 
 
 def grade_of(match: ProductMatch, labels: dict) -> int:
@@ -286,10 +371,7 @@ async def _load_query_crop(q: dict) -> Optional[bytes]:
                     return None
                 image_bytes = response.content
         else:
-            # Local file, relative paths resolved against benchmark/ so real
-            # test photos can live in benchmark/test_images/.
-            path = image_ref if os.path.isabs(image_ref) else \
-                os.path.join(os.path.dirname(__file__), image_ref)
+            path = _local_image_path(image_ref)
             with open(path, "rb") as fh:
                 image_bytes = fh.read()
 
@@ -383,8 +465,14 @@ async def evaluate_query(q: dict, strategy: str = "ladder"):
     # Grades of the ranked list, and of the whole scored pool.
     grades = [grade_of(m, labels) for m in ranked]
 
+    # Has a human judged the top result either way? If not, a grade of 0 may
+    # just mean "never labelled", so the verified numbers could still move.
+    # An empty result list has nothing left to judge.
+    top1_judged = (_norm_url(ranked[0].product.url) in judged_urls(q)) if ranked else True
+
     row = {
         "query_id": q["query_id"],
+        "split": q.get("split"),
         "elapsed": round(elapsed, 2),
         "visual_query": visual_query,
         "pool_size": len(ranked),
@@ -396,6 +484,15 @@ async def evaluate_query(q: dict, strategy: str = "ladder"):
                                   if t.get("action", "").startswith("search")])
                              or None),
         "agent_trace": getattr(worker, "agent_trace", None) or None,
+        # Distinct searches actually issued (counted the same way for both
+        # policies, since both go through run_round()), so the A/B
+        # can compare retrieval budget spent per query.
+        "searches_run": len(getattr(worker, "_searched", ())),
+        # Scrapes the replay store had no frozen copy for. Non-zero in replay
+        # mode means this query was NOT replayed exactly; re-record.
+        "replay_misses": getattr(worker, "replay_misses", 0),
+        "trace_file": getattr(getattr(worker, "decision_trace", None), "path", None),
+        "top1_judged": top1_judged,
         # Where this query's wall-clock went, and what the expensive stage cost.
         # `elapsed` alone said "p95 is 170s" and nothing about which stage to fix.
         "stages": spans.snapshot(),
@@ -464,9 +561,11 @@ def _error_row(q: dict, err: str) -> dict:
         "mrr": 0.0, f"ndcg@{NDCG_K}": 0.0, "pool_recall": 0.0, "pool_hit": 0.0,
     }
     return {
-        "query_id": q["query_id"], "elapsed": 0.0,
+        "query_id": q["query_id"], "split": q.get("split"), "elapsed": 0.0,
         "visual_query": bool(q.get("query_image_url")),
         "pool_size": 0, "strategy": None, "retrieval_rounds": None, "agent_trace": None,
+        "searches_run": 0, "replay_misses": 0, "trace_file": None,
+        "top1_judged": None,
         "stages": None,
         "verify_cost": {"api_calls": 0, "cache_hits": 0, "cache_misses": 0,
                          "skipped_breaker": 0},
@@ -662,6 +761,98 @@ def _headline(metrics: dict):
     return v["hit@1"] if v else None
 
 
+def split_metrics(per_query: list) -> dict:
+    """{split: aggregate(rows of that split)}. The catalog and real-photo
+    splits differ in difficulty, so a single pooled number would hide which
+    one moved."""
+    by_split = {}
+    for r in per_query:
+        by_split.setdefault(r.get("split") or "unknown", []).append(r)
+    return {name: aggregate(rows) for name, rows in by_split.items()}
+
+
+def sign_test_p(wins: int, losses: int) -> float:
+    """Two-sided exact sign test (binomial, p=0.5), ties excluded.
+
+    With n=25 queries a mean difference alone is easy to over-read; this says
+    how likely a win/loss split at least this lopsided is if neither policy
+    is actually better."""
+    n = wins + losses
+    if n == 0:
+        return 1.0
+    k = min(wins, losses)
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n
+    return min(1.0, 2 * tail)
+
+
+def _fell_back(row: dict) -> bool:
+    """Did the agent policy hand this query to the ladder?"""
+    return (row.get("strategy") or "").endswith("ladder-fallback")
+
+
+def _arm(row: dict) -> dict:
+    """The per-query fields the paired A/B summary tallies."""
+    v = row["verified"]
+    return {
+        "hit@1": v["hit@1"], "mrr": v["mrr"],
+        "fell_back": _fell_back(row),
+        "replay_misses": row.get("replay_misses", 0),
+        "top1_judged": row.get("top1_judged"),
+    }
+
+
+def _outcome(ladder_value: float, agent_value: float) -> str:
+    if agent_value > ladder_value:
+        return "agent"
+    if ladder_value > agent_value:
+        return "ladder"
+    return "tie"
+
+
+def paired_comparison(ladder_rows: list, agent_rows: list):
+    """Per-query ladder-vs-agent comparison on the SAME queries.
+
+    Pairs rows by query_id and keeps only queries labelled in both arms
+    (has_labels, as in aggregate()). Comparing per query rather than two
+    means removes the query-difficulty variance, which at n=25 is larger
+    than any plausible policy effect. Returns (per_query, summary)."""
+    agent_by_id = {r["query_id"]: r for r in agent_rows}
+    per_query = []
+    for lr in ladder_rows:
+        ar = agent_by_id.get(lr["query_id"])
+        if ar is None or not (lr.get("has_labels") and ar.get("has_labels")):
+            continue
+        ladder, agent = _arm(lr), _arm(ar)
+        per_query.append({
+            "query_id": lr["query_id"], "split": lr.get("split"),
+            "ladder": ladder, "agent": agent,
+            "hit@1_outcome": _outcome(ladder["hit@1"], agent["hit@1"]),
+            "mrr_outcome": _outcome(ladder["mrr"], agent["mrr"]),
+        })
+
+    def _tally(metric: str) -> dict:
+        outcomes = [p[f"{metric}_outcome"] for p in per_query]
+        wins, losses = outcomes.count("agent"), outcomes.count("ladder")
+        diffs = [p["agent"][metric] - p["ladder"][metric] for p in per_query]
+        return {"agent_wins": wins, "ladder_wins": losses,
+                "ties": outcomes.count("tie"),
+                "mean_diff": round(_mean(diffs), 3),
+                "sign_test_p": round(sign_test_p(wins, losses), 4)}
+
+    summary = {
+        "n_paired": len(per_query),
+        "hit@1": _tally("hit@1"),
+        "mrr": _tally("mrr"),
+        "agent_fell_back": sum(1 for p in per_query if p["agent"]["fell_back"]),
+        "replay_misses": {arm: sum(p[arm]["replay_misses"] or 0 for p in per_query)
+                          for arm in ("ladder", "agent")},
+        # Top-1 results no human has judged: a "win" there may just be unlabelled.
+        "unjudged_top1": {arm: sum(1 for p in per_query if p[arm]["top1_judged"] is False)
+                          for arm in ("ladder", "agent")},
+    }
+    return per_query, summary
+
+
 # --------------------------------------------------------------------------- #
 # Suite
 # --------------------------------------------------------------------------- #
@@ -679,13 +870,18 @@ async def run_evaluation_suite():
 
     print("Starting live benchmark evaluation suite (honest metrics, no floors)...")
 
-    if not os.path.exists(TEST_QUERIES_PATH):
+    splits = selected_splits()
+    if not all(os.path.exists(QUERY_SPLITS[s]) for s in splits):
         print("Test queries file not found!")
         return
 
-    with open(TEST_QUERIES_PATH, "r") as f:
-        queries = json.load(f)
+    queries = load_queries(splits)
+    missing = missing_local_images(queries)
+    if missing:
+        print(f"Query images not found (resolved against benchmark/): {missing}")
+        return
     n = len(queries)
+    print(f"Splits: {', '.join(splits)} ({n} queries).")
 
     # Which policy a single-pass run uses. Defaults to the deterministic ladder so
     # a plain benchmark stays reproducible; set FSA_SEARCH_STRATEGY=agent to
@@ -712,8 +908,8 @@ async def run_evaluation_suite():
 
             h_ladder, h_agent = _headline(metrics_ladder), _headline(metrics_agent)
             # How often the agent policy actually ran vs fell back to the ladder.
-            fell_back = sum(1 for r in per_query_agent
-                            if (r.get("strategy") or "").endswith("ladder-fallback"))
+            fell_back = sum(1 for r in per_query_agent if _fell_back(r))
+            paired_rows, paired_summary = paired_comparison(per_query_ladder, per_query_agent)
             ab_strategy = {
                 "ladder": metrics_ladder,
                 "agent": metrics_agent,
@@ -727,6 +923,11 @@ async def run_evaluation_suite():
                          "so the difference is attributable to query selection. "
                          "The agent runs with a SMALLER retrieval budget "
                          "(6 searches) than the ladder (up to 9 rounds)."),
+                "by_split": {"ladder": split_metrics(per_query_ladder),
+                             "agent": split_metrics(per_query_agent)},
+                # Same queries, both arms: wins/losses/ties with an exact sign test.
+                "paired_summary": paired_summary,
+                "per_query": paired_rows,
             }
             # Report the agent pass as primary when the A/B ran.
             per_query = per_query_agent
@@ -785,6 +986,13 @@ async def run_evaluation_suite():
         # temperature 0. Say so rather than implying the numbers are exact.
         prov["reproducibility"] = ("agent passes involve per-step LLM calls; "
                                    "temperature is 0 but results may vary between runs")
+    prov["splits"] = splits
+    # Products per VLM verify request. Verdicts (and so FARS) can differ between
+    # chunk sizes, so two runs are only comparable at the same setting.
+    prov["verify_chunk"] = verify_chunk_size()
+    # Whether scrapes were live, recorded or replayed from a frozen pool.
+    prov["replay"] = get_replay_store().stats()
+    replayed = prov["replay"].get("mode") == "replay"
 
     notes = [
         f"Ground truth: {n_labelled}/{n} queries have human labels "
@@ -822,21 +1030,30 @@ async def run_evaluation_suite():
         "timestamp": datetime.now().astimezone().isoformat(),
         "provenance": prov,
         "metrics": {"Fashion Search Agent": primary_metrics},
+        "metrics_by_split": split_metrics(per_query),
         "ab_index": ab_block,        # null when no index; else off/on/lift
         "ab_strategy": ab_strategy,  # null unless FSA_BENCHMARK_AB=strategy
         "baselines": manual_baselines,
         "honesty_notes": notes,
         "per_query": per_query,
-        "details": f"Evaluation ran live on {n} queries with real scraping and real visual comparisons.",
+        "details": (f"Evaluation replayed {n} queries from a frozen candidate pool "
+                    f"(no live scraping) with real visual comparisons."
+                    if replayed else
+                    f"Evaluation ran live on {n} queries with real scraping and real visual comparisons."),
     }
 
-    with open(RESULTS_PATH, "w") as f:
+    out = results_path()
+    with open(out, "w") as f:
         json.dump(report, f, indent=2)
+    print(f"Report written to {out}")
 
-    _print_summary(primary_metrics, ab_block, n_labelled, n)
+    _print_summary(primary_metrics, ab_block, n_labelled, n,
+                   by_split=report["metrics_by_split"],
+                   paired=(ab_strategy or {}).get("paired_summary"))
 
 
-def _print_summary(metrics: dict, ab_block, n_labelled: int, n: int):
+def _print_summary(metrics: dict, ab_block, n_labelled: int, n: int,
+                   by_split: Optional[dict] = None, paired: Optional[dict] = None):
     v = metrics.get("verified")
     lat = metrics["latency_seconds"]
     if v:
@@ -893,7 +1110,23 @@ def _print_summary(metrics: dict, ab_block, n_labelled: int, n: int):
     if ab_block and not ab_block.get("lift_available"):
         print("  A/B index lift not reported: requires ground-truth labels on both passes.")
 
+    for name, m in (by_split or {}).items():
+        sv = m.get("verified")
+        print(f"  split {name}: " + (f"hit@1 {sv['hit@1']:.0%} on {sv['n_queries']} labelled"
+                                     if sv else "no labelled queries"))
+    if paired:
+        h = paired["hit@1"]
+        print(f"  paired A/B hit@1 over {paired['n_paired']} queries: agent wins {h['agent_wins']}, "
+              f"ladder wins {h['ladder_wins']}, ties {h['ties']} (sign test p={h['sign_test_p']}); "
+              f"unjudged top-1 ladder/agent {paired['unjudged_top1']['ladder']}/"
+              f"{paired['unjudged_top1']['agent']}")
+
 
 def run_evaluation_suite_sync():
     """Sync wrapper for BackgroundTasks"""
     asyncio.run(run_evaluation_suite())
+
+
+if __name__ == "__main__":
+    # From the repo root: PYTHONPATH=backend ./venv/bin/python -m benchmark.benchmark_runner
+    run_evaluation_suite_sync()

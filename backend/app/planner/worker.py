@@ -24,7 +24,9 @@ from app.tools.search.marketplace_tool import (
     AjioScraper,
     MeeshoScraper
 )
+from app.tools.search.replay_store import get_replay_store, replay_mode
 from app.core.config import get_openai_client, get_vlm_model
+from app.core.decision_trace import DecisionTrace
 from app.core.timing import SpanRecorder
 from app.core.vlm_breaker import get_vlm_breaker, vlm_chat, vlm_ready
 from app.tools.vision.verdict_cache import get_verdict_cache, request_key
@@ -360,6 +362,13 @@ class RetrievalWorker:
         # count reads as "we declined to call" rather than "the cache covered it".
         self.verify_skipped_breaker = 0
 
+        # Replay mode (see tools/search/replay_store.py): searches that had no
+        # recording and so returned nothing. Non-zero means the recording is
+        # incomplete and this run's numbers are not comparable.
+        self.replay_misses = 0
+        # One JSONL file of every search decision this worker makes.
+        self.decision_trace = DecisionTrace(item_id)
+
         self._image_cache: Dict[str, Optional[bytes]] = {}
         # Cap concurrent image downloads — the deeper candidate pool means
         # ~120 product photos per search; unbounded gather would open too many
@@ -586,9 +595,27 @@ class RetrievalWorker:
         if not names:
             names = list(self.scrapers.keys())
 
+        mode = replay_mode()
+        store = get_replay_store()
+
         async def run(name: str) -> List[Product]:
             try:
-                return await self.scrapers[name].search(query, self.query_item.category, self.query_item.color)
+                if mode != "off":
+                    cached = store.get_products(name, query)
+                    # A stored EMPTY result is re-scraped in record mode: the
+                    # scrapers return [] when blocked, so it may be a failure.
+                    if cached or (cached is not None and mode == "replay"):
+                        return cached
+                    if mode == "replay":
+                        # Never go live in replay mode: count the gap instead.
+                        self.replay_misses += 1
+                        return []
+                result = await self.scrapers[name].search(query, self.query_item.category, self.query_item.color)
+                if mode == "record":
+                    # Empty results are recorded too (replay serves them as
+                    # []). A search that RAISED is not recorded.
+                    store.put_products(name, query, result)
+                return result
             except Exception as e:
                 log.warning(f"{name} search failed: {e}")
                 return []
@@ -630,16 +657,21 @@ class RetrievalWorker:
     async def fetch_image_bytes(self, url: str) -> Optional[bytes]:
         if url in self._image_cache:
             return self._image_cache[url]
-        content = None
-        try:
-            if url and url.startswith("http"):
-                async with self._download_sem:
-                    async with httpx.AsyncClient(headers=self.headers, timeout=8, follow_redirects=True) as client:
-                        response = await client.get(url)
-                        if response.status_code == 200 and len(response.content) > MIN_IMAGE_BYTES:
-                            content = response.content
-        except Exception as e:
-            log.debug(f"Failed to download image {url}: {e}")
+        mode = replay_mode()
+        store = get_replay_store()
+        content = store.get_image(url) if mode != "off" and url else None
+        if content is None and mode != "replay":
+            try:
+                if url and url.startswith("http"):
+                    async with self._download_sem:
+                        async with httpx.AsyncClient(headers=self.headers, timeout=8, follow_redirects=True) as client:
+                            response = await client.get(url)
+                            if response.status_code == 200 and len(response.content) > MIN_IMAGE_BYTES:
+                                content = response.content
+            except Exception as e:
+                log.debug(f"Failed to download image {url}: {e}")
+            if content and mode == "record":
+                store.put_image(url, content)
         self._image_cache[url] = content
         return content
 
@@ -1228,6 +1260,8 @@ class RetrievalWorker:
         failure. See app/planner/agent.py."""
         self.strategy = "ladder"
         variants = self.build_query_variants()
+        self.decision_trace.write("ladder_plan", variants=variants,
+                                  marketplaces=list(self.scrapers))
 
         self.log(
             f"Searching for {self.query_item.category}. "
@@ -1256,11 +1290,16 @@ class RetrievalWorker:
             # retrieval than either policy alone.
             if self.already_searched(query):
                 skipped += 1
+                self.decision_trace.write("ladder_round_skipped", round_no=round_no,
+                                          query=query, reason="already searched")
                 continue
             self.log(f"Round {round_no}: searching all marketplaces for '{query}'...")
             # Image-first recall from our own catalog index joins the pool once.
-            await self.run_round(query, include_index_candidates=first_round)
+            outcome = await self.run_round(query, include_index_candidates=first_round)
             first_round = False
+            self.decision_trace.write(
+                "ladder_round", round_no=round_no, query=query,
+                observation=outcome.as_observation(self.best_overall) if outcome else None)
 
             if self.best_overall and self.best_overall.fars_score >= self.confidence_threshold:
                 self.log(
@@ -1305,11 +1344,22 @@ class RetrievalWorker:
         Which retrieval POLICY runs is chosen by `search_strategy`; everything
         after retrieval is shared, so a ladder-vs-agent comparison measures the
         policy and nothing else."""
+        it = self.query_item
+        self.decision_trace.write(
+            "search_start", strategy_requested=self.search_strategy,
+            item={"category": it.category, "color": it.color, "gender": it.gender,
+                  "pattern": it.pattern, "fabric": it.fabric},
+            has_crop=bool(self.crop_bytes), threshold=self.confidence_threshold,
+            replay=replay_mode())
+
         if self.search_strategy == "agent":
             produced = await self.run_agent()
             if not produced:
                 # Fallback keeps whatever the agent did find in the pool.
                 self.strategy = "agent+ladder-fallback"
+                self.decision_trace.write("fallback_to_ladder",
+                                          best_fars=self.best_overall.fars_score
+                                          if self.best_overall else None)
                 self.log("Falling back to the deterministic query ladder.")
                 await self.run_ladder()
                 self.strategy = "agent+ladder-fallback"
@@ -1353,4 +1403,11 @@ class RetrievalWorker:
             self.top_results = []
             self.log("Worker failed to retrieve any product matches.")
 
+        self.decision_trace.write(
+            "search_end", strategy=self.strategy, searches_run=len(self._searched),
+            pool_size=len(self.ranked_matches),
+            best_url=best_overall.product.url if best_overall else None,
+            best_marketplace=best_overall.product.marketplace if best_overall else None,
+            best_fars=best_overall.fars_score if best_overall else None,
+            replay_misses=self.replay_misses)
         return best_overall

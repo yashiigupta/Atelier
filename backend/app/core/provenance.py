@@ -64,6 +64,9 @@ SCORING_SOURCES = (
     os.path.join(_APP_DIR, "core", "vlm_breaker.py"),
     os.path.join(PROJECT_ROOT, "benchmark", "benchmark_runner.py"),
     os.path.join(PROJECT_ROOT, "benchmark", "test_queries.json"),
+    # The real-photo split (Q11-Q25) is run alongside it with
+    # FSA_BENCHMARK_SPLITS=all, so its labels move the numbers just the same.
+    os.path.join(PROJECT_ROOT, "benchmark", "extended", "test_queries_realworld.json"),
 )
 
 

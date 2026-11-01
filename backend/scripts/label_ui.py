@@ -32,9 +32,24 @@ Usage (from repo root):
     ./venv/bin/python backend/scripts/label_ui.py            # all queries
     ./venv/bin/python backend/scripts/label_ui.py --top 15
     ./venv/bin/python backend/scripts/label_ui.py --query-id 1 --query-id 2
+    ./venv/bin/python backend/scripts/label_ui.py --queries PATH   # other query file
+    ./venv/bin/python backend/scripts/label_ui.py --strategy agent # agent's pool
 
 Then open benchmark/labelling.html, grade, and paste the JSON back via:
     ./venv/bin/python backend/scripts/label_ui.py --apply pasted.json
+(--apply writes into the same --queries file the page was built from.)
+
+LABELS ARE MERGED, NOT OVERWRITTEN
+
+Every shown candidate ends up in exactly one list: known_product_urls (exact),
+related_product_urls (close) or judged_irrelevant_urls (wrong), so "judged
+irrelevant" can be told apart from "never looked at". A later pass only shows
+products not judged yet, and --apply adds to the earlier labels. Two-pass
+labelling, e.g. the ladder's pool first and then what the agent surfaced:
+    label_ui.py --strategy ladder     # grade the page, then --apply labels.json
+    label_ui.py --strategy agent      # shows only new products; --apply again
+    label_ui.py --queries benchmark/extended/test_queries_realworld.json
+    label_ui.py --queries benchmark/extended/test_queries_realworld.json --apply labels.json
 """
 
 import argparse
@@ -57,6 +72,12 @@ sys.path.insert(0, ROOT)
 
 from app.schemas.fashion import ClothingItem  # noqa: E402
 from app.planner.worker import RetrievalWorker  # noqa: E402
+# Shared with the benchmark so there is one definition of each: the SAME URL
+# identity it matches labels on (strips Amazon's `/ref=sr_1_N` and tracking
+# query strings), the same "already judged" set, and the same image-path rule.
+from benchmark.benchmark_runner import (  # noqa: E402
+    _local_image_path, _norm_url, judged_urls,
+)
 
 TEST_QUERIES = os.path.join(ROOT, "benchmark", "test_queries.json")
 OUT_HTML = os.path.join(ROOT, "benchmark", "labelling.html")
@@ -78,11 +99,9 @@ async def _load_crop(image, category, bbox=None):
                 r = await c.get(image)
                 data = r.content if r.status_code == 200 else None
         else:
-            # Relative paths resolve against benchmark/ (same convention as
-            # benchmark_runner), so "test_images/q11.jpg" works from any cwd.
-            path = image if os.path.isabs(image) else \
-                os.path.join(os.path.dirname(TEST_QUERIES), image)
-            with open(path, "rb") as f:
+            # Relative paths resolve against benchmark/ whichever query file they
+            # came from, so the real-photo queries' "test_images/q11.jpg" works.
+            with open(_local_image_path(image), "rb") as f:
                 data = f.read()
         if not data:
             return None
@@ -119,8 +138,11 @@ def _thumb(raw, box=260):
         return None
 
 
-async def collect(q, top):
-    """Candidate pool for one query, with thumbnails."""
+async def collect(q, top, strategy="ladder"):
+    """Candidate pool for one query, with thumbnails.
+
+    Products already judged for this query are skipped (before counting toward
+    `top`), so a second pass only shows what is new."""
     item = ClothingItem(
         id=q["query_id"], category=q["category"], color=q["color"],
         fabric=q.get("fabric"), pattern=q.get("pattern"), fit=q.get("fit"),
@@ -131,19 +153,19 @@ async def collect(q, top):
                             q.get("bounding_box"))
 
     # 0.99 so the confidence early-stop never fires: we want the widest pool the
-    # ladder can produce, because an unlabelled relevant product silently
+    # policy can produce, because an unlabelled relevant product silently
     # becomes a false negative in every metric computed later.
     worker = RetrievalWorker(item_id=q["query_id"], query_item=item,
-                             crop_bytes=crop, confidence_threshold=0.99)
+                             crop_bytes=crop, confidence_threshold=0.99,
+                             search_strategy=strategy)
     await worker.execute()
 
     # Dedupe on the SAME identity the benchmark will use to match labels. Amazon
     # returns one product at several search positions with a different
     # `/ref=sr_1_N` each time; without this you grade the same kurta three times
     # and each copy counts separately toward precision@k.
-    from benchmark.benchmark_runner import _norm_url
-
-    cands, seen = [], set()
+    already = judged_urls(q)
+    cands, seen, skipped = [], set(), 0
     for m in worker.ranked_matches:
         if len(cands) >= top:
             break
@@ -152,6 +174,9 @@ async def collect(q, top):
         if key in seen:
             continue
         seen.add(key)
+        if key in already:
+            skipped += 1
+            continue
         raw = await worker.fetch_image_bytes(p.image_url)
         cands.append({
             "url": key,
@@ -172,6 +197,7 @@ async def collect(q, top):
         "query_thumb": _thumb(crop, box=320),
         "candidates": cands,
         "pool_size": len(worker.ranked_matches),
+        "already_judged": skipped,
     }
 
 
@@ -242,15 +268,20 @@ const DATA = __DATA__;
 function collect(){
   const out = {};
   for (const q of DATA) {
-    const known = [], related = [];
+    const known = [], related = [], irrelevant = [];
     for (const c of q.candidates) {
       const el = document.querySelector(
         `input[name="q${q.query_id}_${CSS.escape(c.url)}"]:checked`);
+      // Every card starts at "wrong" (see below), so anything not marked
+      // close/exact was shown and judged irrelevant. Kept so the benchmark can
+      // tell "judged irrelevant" apart from "never looked at".
       const g = el ? el.value : "0";
       if (g === "2") known.push(c.url);
       else if (g === "1") related.push(c.url);
+      else irrelevant.push(c.url);
     }
-    out[q.query_id] = {known_product_urls: known, related_product_urls: related};
+    out[q.query_id] = {known_product_urls: known, related_product_urls: related,
+                       judged_irrelevant_urls: irrelevant};
   }
   return out;
 }
@@ -371,32 +402,65 @@ def render(blocks):
 # Apply
 # --------------------------------------------------------------------------- #
 
-def apply_labels(path):
-    """Merge a labels.json back into test_queries.json."""
+def _union(*url_lists, exclude=()):
+    """Normalised, de-duplicated URLs in first-seen order (old labels first,
+    so the query file's diff stays readable), minus anything in `exclude`."""
+    out = []
+    for urls in url_lists:
+        for u in urls or []:
+            key = _norm_url(u)
+            if u and key not in exclude and key not in out:
+                out.append(key)
+    return out
+
+
+def merge_labels(q, entry):
+    """One query + its labels.json entry -> the query with labels merged in.
+
+    Pure: returns a new dict, `q` is not modified. A later pass can only ADD
+    labels or upgrade them (irrelevant -> related -> known); a positive label is
+    never removed by a later pass. To downgrade a label, edit the query JSON by
+    hand. No entry -> the query is returned unchanged.
+    """
+    if not entry:
+        return dict(q)
+    known = _union(q.get("known_product_urls"), entry.get("known_product_urls"))
+    related = _union(q.get("related_product_urls"), entry.get("related_product_urls"),
+                     exclude=set(known))
+    irrelevant = _union(q.get("judged_irrelevant_urls"),
+                        entry.get("judged_irrelevant_urls"),
+                        exclude=set(known) | set(related))
+    return {**q, "known_product_urls": known, "related_product_urls": related,
+            "judged_irrelevant_urls": irrelevant}
+
+
+def apply_labels(path, queries_path=TEST_QUERIES):
+    """Merge a labels.json into the query file the page was built from."""
     with open(path) as f:
         labels = json.load(f)
-    with open(TEST_QUERIES) as f:
+    with open(queries_path) as f:
         queries = json.load(f)
 
-    touched = exact = related = 0
-    for q in queries:
+    touched = exact = related = irrelevant = 0
+    for i, q in enumerate(queries):
         entry = labels.get(str(q["query_id"])) or labels.get(q["query_id"])
         if not entry:
             continue
-        q["known_product_urls"] = entry.get("known_product_urls", [])
-        q["related_product_urls"] = entry.get("related_product_urls", [])
-        exact += len(q["known_product_urls"])
-        related += len(q["related_product_urls"])
+        queries[i] = merge_labels(q, entry)
+        exact += len(entry.get("known_product_urls", []))
+        related += len(entry.get("related_product_urls", []))
+        irrelevant += len(entry.get("judged_irrelevant_urls", []))
         touched += 1
 
-    with open(TEST_QUERIES, "w") as f:
+    with open(queries_path, "w") as f:
         json.dump(queries, f, indent=2)
         f.write("\n")
 
     labelled = sum(1 for q in queries
                    if q.get("known_product_urls") or q.get("related_product_urls"))
-    print(f"Applied labels to {touched} quer{'y' if touched == 1 else 'ies'}: "
-          f"{exact} exact + {related} close.")
+    print(f"Applied labels to {touched} quer{'y' if touched == 1 else 'ies'} "
+          f"in {queries_path}: {exact} exact + {related} close + "
+          f"{irrelevant} judged irrelevant (merged with earlier labels).")
     print(f"{labelled}/{len(queries)} queries now have ground truth.")
     if labelled < len(queries):
         print("Queries with NO relevant candidate found are still meaningful — they "
@@ -411,14 +475,19 @@ async def main():
     ap.add_argument("--query-id", type=int, action="append",
                     help="limit to these query ids (repeatable)")
     ap.add_argument("--apply", metavar="LABELS_JSON",
-                    help="merge a downloaded labels.json into test_queries.json")
+                    help="merge a downloaded labels.json into the --queries file")
+    ap.add_argument("--queries", metavar="PATH", default=TEST_QUERIES,
+                    help="query file to label and to --apply into "
+                         "(default benchmark/test_queries.json)")
+    ap.add_argument("--strategy", choices=("ladder", "agent"), default="ladder",
+                    help="retrieval policy whose pool is shown (default ladder)")
     args = ap.parse_args()
 
     if args.apply:
-        apply_labels(args.apply)
+        apply_labels(args.apply, args.queries)
         return
 
-    with open(TEST_QUERIES) as f:
+    with open(args.queries) as f:
         queries = json.load(f)
     if args.query_id:
         queries = [q for q in queries if q["query_id"] in set(args.query_id)]
@@ -432,14 +501,16 @@ async def main():
         spec = f"{q.get('color','')} {q.get('category','')}".strip()
         print(f"[{i}/{len(queries)}] Q{q['query_id']} {spec} ...", flush=True)
         try:
-            block = await collect(q, args.top)
+            block = await collect(q, args.top, args.strategy)
         except Exception as e:
             print(f"    FAILED: {e}")
             continue
         if not block["candidates"]:
-            print("    no candidates — skipping")
+            print(f"    no new candidates ({block['already_judged']} already "
+                  f"judged) — skipping")
             continue
-        print(f"    {len(block['candidates'])} shown of {block['pool_size']} pooled")
+        print(f"    {len(block['candidates'])} shown of {block['pool_size']} pooled "
+              f"({block['already_judged']} already judged)")
         blocks.append(block)
 
     if not blocks:
@@ -454,15 +525,17 @@ async def main():
     print(f"\nWrote {OUT_HTML}  ({size_mb:.1f} MB, {total} candidates)")
     print(f"\n  open {OUT_HTML}")
     print("\nGrade, click 'Download labels.json', then:")
-    print("  ./venv/bin/python backend/scripts/label_ui.py --apply ~/Downloads/labels.json")
-
-
-try:
-    from app.core.logging_config import configure_logging
-    configure_logging(level="WARNING")
-except Exception:
-    pass
+    queries_flag = "" if args.queries == TEST_QUERIES else f" --queries {args.queries}"
+    print("  ./venv/bin/python backend/scripts/label_ui.py"
+          f"{queries_flag} --apply ~/Downloads/labels.json")
 
 
 if __name__ == "__main__":
+    # Here, not at import time, so importing this module (e.g. from tests) has
+    # no side effects on logging.
+    try:
+        from app.core.logging_config import configure_logging
+        configure_logging(level="WARNING")
+    except Exception:
+        pass
     asyncio.run(main())

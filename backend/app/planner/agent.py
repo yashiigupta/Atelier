@@ -203,6 +203,15 @@ class RetrievalAgent:
         self.trace: List[Dict[str, Any]] = []
         self._started = 0.0
 
+    def _log_decision(self, event: str, **fields) -> None:
+        """Append to the worker's decision trace (core/decision_trace.py).
+
+        Separate from self.trace, which the UI and benchmark read. getattr so a
+        stand-in worker without a trace still works."""
+        tr = getattr(self.w, "decision_trace", None)
+        if tr:
+            tr.write(event, **fields)
+
     # ------------------------------------------------------------------ #
 
     def _budget_note(self) -> str:
@@ -349,6 +358,7 @@ class RetrievalAgent:
         client = get_openai_client()
         if client is None:
             log.info("Agent unavailable: no VLM configured. Falling back to the ladder.")
+            self._log_decision("agent_unavailable", reason="no VLM configured")
             return None
 
         # The agent's policy IS the model, so with the provider rate-limited there
@@ -357,6 +367,7 @@ class RetrievalAgent:
         # without spending the retrieval budget to reach it.
         if not vlm_ready():
             log.info("Agent unavailable: VLM rate-limited. Falling back to the ladder.")
+            self._log_decision("agent_unavailable", reason="VLM rate-limited")
             return None
 
         self._started = time.monotonic()
@@ -396,6 +407,8 @@ class RetrievalAgent:
                 # Includes providers that reject `tools=`. If we already have
                 # results, keep them; otherwise signal a full fallback.
                 log.warning(f"Agent step {step} LLM call failed: {e}")
+                self._log_decision("agent_llm_error", step=step, error=str(e),
+                                   falls_back=self.w.best_overall is None)
                 if self.w.best_overall is None:
                     return None
                 finish_reason = f"llm error: {e}"
@@ -410,6 +423,7 @@ class RetrievalAgent:
                 # stop — a model that won't use its tools shouldn't spin.
                 text = (msg.content or "").strip()[:200]
                 log.info(f"Agent step {step}: no tool call ({text!r}).")
+                self._log_decision("agent_no_tool_call", step=step, text=text)
                 messages.append({"role": "assistant", "content": msg.content or ""})
                 messages.append({"role": "user", "content":
                                  "Call one of the available tools. Do not reply in prose."})
@@ -462,6 +476,10 @@ class RetrievalAgent:
                 else:
                     result = {"error": f"unknown tool '{name}'"}
 
+                # One line per tool call, whatever the tool — including unknown
+                # tools and malformed arguments (raw_args is what the model sent).
+                self._log_decision("agent_tool_call", step=step, tool=name, args=args,
+                                   raw_args=tc.function.arguments, result=result)
                 messages.append({"role": "tool", "tool_call_id": tc.id,
                                  "name": name, "content": json.dumps(result)})
 
@@ -482,6 +500,10 @@ class RetrievalAgent:
 
         self.w.strategy = "agent"
         self.w.agent_trace = self.trace
+        self._log_decision("agent_end", finish_reason=finish_reason, steps=self.steps,
+                           search_calls=self.search_calls,
+                           best_pct=int(self.w.best_overall.fars_score * 100)
+                                    if self.w.best_overall else 0)
         self.w.log(f"Agent finished after {self.steps} step(s), "
                    f"{self.search_calls} search(es): {finish_reason}.")
         log.info(f"Agent trace for {self.w.query_item.category}: "

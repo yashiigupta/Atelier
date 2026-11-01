@@ -245,6 +245,53 @@ silently turns the comparison into ladder-vs-ladder. `agent_fell_back_on` exists
 so that failure is visible in the output instead of quietly flattening the lift to
 zero. Use a paid key before quoting any agent number.
 
+## Reproducible runs: replay + 25-query A/B
+
+`FSA_BENCHMARK_SPLITS` picks the query sets: `catalog` (default, Q1–Q10),
+`realworld` (Q11–Q25, `extended/test_queries_realworld.json`) or `all`. Each row
+carries its `split`; `metrics_by_split` and `ab_strategy.by_split` report them
+separately. The A/B also writes `ab_strategy.per_query` and `paired_summary`:
+per-query agent/ladder wins, losses and ties on hit@1 and MRR, with an exact
+two-sided sign test. On the Mac, run **every** command below from the repo root
+(`FSA_REPLAY_DIR` is a relative path):
+
+```bash
+export VLM_API_KEY=<key> VLM_BASE_URL=https://openrouter.ai/api/v1 VLM_MODEL=google/gemini-2.5-flash
+export FSA_VLM_VERIFY_CHUNK=1 FSA_BENCHMARK_SPLITS=all FSA_REPLAY_DIR=data/replay_2026-11
+# 1) record live scrapes into the frozen pool
+FSA_REPLAY=record FSA_BENCHMARK_AB=strategy FSA_BENCHMARK_OUT=benchmark/results_record.json \
+  PYTHONPATH=backend ./venv/bin/python -m benchmark.benchmark_runner
+# 2) label the frozen pools (repeat with --strategy agent, and with
+#    --queries benchmark/extended/test_queries_realworld.json), then --apply
+#    with the same --queries the page was built from
+FSA_REPLAY=replay ./venv/bin/python backend/scripts/label_ui.py --strategy ladder
+./venv/bin/python backend/scripts/label_ui.py --apply labels.json
+# 3) replay benchmark — run twice; per_query hit@1 must match between runs
+FSA_REPLAY=replay PYTHONPATH=backend ./venv/bin/python -m benchmark.benchmark_runner
+# 4) replay A/B
+FSA_REPLAY=replay FSA_BENCHMARK_AB=strategy FSA_BENCHMARK_OUT=benchmark/results_ab.json \
+  PYTHONPATH=backend ./venv/bin/python -m benchmark.benchmark_runner
+```
+
+- The record run's own numbers are not the measurement; the replay runs are.
+- `replay_misses > 0` → rerun step 1 (record only fills the misses). One miss is
+  one (marketplace, query) pair, so a whole unrecorded round adds ~6. Record
+  mode re-scrapes stored empty results, so re-running it also retries sites
+  that were rate-limited.
+- `unjudged_top1 > 0` → label again; an unjudged top-1 scores as a miss. It
+  only appears in A/B output (`ab_strategy.paired_summary`); a plain replay run
+  shows `top1_judged` on each `per_query` row.
+- `verify_cost.skipped_breaker` must be 0, or the pass ran a degraded ranker.
+- Keep `data/catalog_index` unchanged across runs (or `FSA_DISABLE_INDEX=1` everywhere).
+- `provenance.replay`, `provenance.verify_chunk` and `provenance.splits` record
+  the setup; compare runs only when they match.
+- Agent decision traces: one file per garment under `data/traces/`
+  (each row's `trace_file`; `FSA_TRACE=0` disables).
+- `extended/test_queries_realworld.json` is in the provenance fingerprint, so
+  relabelling real-photo queries marks older results stale. That is expected.
+- Quote the sign-test p with the result: n=25 is small, and a mean difference
+  without it is easy to over-read.
+
 ## Provenance and staleness
 
 Every run stamps a `provenance` block: the `code_fingerprint` (a hash of the
