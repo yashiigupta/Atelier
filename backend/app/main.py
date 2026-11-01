@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 from app import __version__
-from app.api import vision, search, benchmark, index as index_api
+from app.api import vision, search, benchmark, assistant, index as index_api
 from app.core.logging_config import configure_logging, get_logger
 from app.core.paths import FRONTEND_DIR
 from app.core.security import cors_origins
@@ -111,6 +111,7 @@ app.include_router(vision.router, prefix="/api")
 app.include_router(search.router, prefix="/api")
 app.include_router(benchmark.router, prefix="/api")
 app.include_router(index_api.router, prefix="/api")
+app.include_router(assistant.router, prefix="/api")
 
 # Frontend location comes from app.core.paths (one definition, see that module).
 

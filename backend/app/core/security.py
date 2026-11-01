@@ -221,6 +221,8 @@ def _limits() -> _Dict[str, int]:
         "ladder": _int("FSA_RATE_LIMIT_LADDER", 12),
         # The agent costs an LLM call PER STEP on top of that.
         "agent": _int("FSA_RATE_LIMIT_AGENT", 4),
+        # The refine-chat assistant: at most 3 LLM calls per message, no scraping.
+        "assistant": _int("FSA_RATE_LIMIT_ASSISTANT", 20),
     }
 
 
@@ -252,7 +254,8 @@ def check_search_rate(request: Request, strategy: Optional[str]) -> None:
     if _is_loopback(host):
         return
 
-    key_strategy = "agent" if (strategy or "").lower() == "agent" else "ladder"
+    s = (strategy or "").lower()
+    key_strategy = s if s in ("agent", "assistant") else "ladder"
     allowed = _limits()[key_strategy]
     now = _time.monotonic()
     bucket = _hits[(host, key_strategy)]

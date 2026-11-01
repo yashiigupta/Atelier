@@ -13,6 +13,14 @@ const hintParts = [];              // free-text the user typed
 let flowState = "await_input";     // await_input | drawing | prefs | searching | done
 let searchEnded = false;           // set once the current search has shown its ending
 let searchSeq = 0;                 // bumped per search and on reset; older streams go quiet
+let lastResults = {};              // item_id -> {category, matches, query_crop, strategy, trace}
+let assistantMemory = freshMemory(); // what the shopping assistant remembers between messages
+let assistantBusy = false;         // one assistant request at a time
+let memorySeeded = false;          // has the assistant seen this search's hint yet?
+
+function freshMemory() {
+    return { max_price: null, min_price: null, marketplaces: [], notes: "", count: null };
+}
 
 const ITEM_COLORS = ['#ff5a2e', '#ff9a3d', '#ff5470', '#46d19a', '#8ab4ff', '#ffc861'];
 const LABEL_COLORS = { "Best match": "#ff5a2e", "Budget pick": "#46d19a", "Design match": "#8ab4ff", "Alternative": "#ff9a3d" };
@@ -183,6 +191,12 @@ chatForm.addEventListener('submit', e => {
     handleUserText(txt);
 });
 
+// Ladder/Agent toggle: picks the retrieval policy sent with the next search.
+const strategyToggle = document.getElementById('strategy-agent');
+strategyToggle.addEventListener('change', () => {
+    prefs.strategy = strategyToggle.checked ? 'agent' : 'ladder';
+});
+
 function escapeHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
 // Colour vocabulary for conversational refinement ("same but in blue").
@@ -190,11 +204,14 @@ const REFINE_COLORS = ['black','white','red','blue','green','pink','purple','lav
     'maroon','beige','cream','brown','grey','gray','navy','orange','yellow','teal',
     'olive','mustard','indigo','rust','peach','magenta','violet','gold','silver','ivory'];
 
+// A budget phrase like "under ₹1000" or "around 2k".
+const PRICE_PHRASE = /(under|below|upto|up to|less than|around|about|approx|between|over|at least)\s*(?:₹|rs\.?|inr)?\s*[\d,]+\s*k?/i;
+
 // Parse budget / colour / option-count changes out of a chat message and apply
 // them to the pending search. Returns human-readable descriptions of what changed.
 function applyRefinements(txt) {
     const changes = [];
-    const b = txt.match(/(under|below|upto|up to|less than|around|about|approx|between|over|at least)\s*(?:₹|rs\.?|inr)?\s*[\d,]+\s*k?/i);
+    const b = txt.match(PRICE_PHRASE);
     if (b) { prefs.budgetText = b[0]; changes.push(`budget ${b[0]}`); }
     const words = txt.toLowerCase().split(/[^a-z]+/);
     const colour = REFINE_COLORS.find(c => words.includes(c));
@@ -208,6 +225,9 @@ function applyRefinements(txt) {
 }
 
 async function handleUserText(txt) {
+    // Once results are on screen, free text goes to the shopping assistant,
+    // which can filter what's shown or rerun the search for chosen pieces.
+    if (flowState === 'done' && Object.keys(lastResults).length) return askAssistant(txt);
     hintParts.push(txt);
 
     if (uploadedFile || decomposedItems.length) {
@@ -255,6 +275,110 @@ async function handleUserText(txt) {
     }
 }
 
+// ---- shopping assistant (after results) ----
+// Sends the message plus the pieces and the results on screen to
+// POST /api/assistant, then applies the action it returns.
+async function askAssistant(txt) {
+    if (assistantBusy) { agentSay("One moment — still thinking about your last message."); return; }
+    assistantBusy = true;
+    const mySeq = searchSeq;                    // a reset or new search makes the reply stale
+    const stale = () => mySeq !== searchSeq;
+
+    const items = decomposedItems
+        .filter(i => i.checked !== false && (i.category || '').trim())
+        .slice(0, 6)                            // the backend accepts at most 6 pieces
+        .map(i => ({ id: i.id, category: i.category.slice(0, 80), color: (i.color || '').slice(0, 80),
+                     fabric: i.fabric || null, pattern: i.pattern || null, keywords: i.keywords || null }));
+    // Results only for the pieces we send, at most 5 each. Titles (scraped) and
+    // explanations (LLM-written) have no length cap upstream, so clip them here.
+    const results = {};
+    for (const it of items) {
+        const r = lastResults[it.id];
+        if (!r) continue;
+        results[it.id] = r.matches.slice(0, 5).map(m => ({
+            title: m.product.title.slice(0, 300), brand: m.product.brand, price: m.product.price,
+            marketplace: m.product.marketplace, fars_score: m.fars_score, sub_scores: m.sub_scores,
+            explanation: (m.explanation || '').slice(0, 1000), label: m.label ?? null,
+        }));
+    }
+    // The first message after a search also sends that search's hint, so the
+    // assistant's memory starts with the budget the planner saw. Only once: if
+    // the user later clears the budget, it must not come back.
+    const budget_hint = memorySeeded ? '' : searchHint().slice(0, 500);
+    const body = { message: txt.slice(0, 500), memory: assistantMemory, items, results, budget_hint };
+
+    typingOn();
+    try {
+        const r = await fetch('/api/assistant', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error(await errorDetail(r));
+        const data = await r.json();
+        if (stale()) return;
+        typingOff();
+        assistantMemory = data.memory || assistantMemory;
+        memorySeeded = true;
+        agentSay(escapeHtml(data.reply || ''));     // always escaped: bubbles use innerHTML
+        applyAssistantAction(data.action);
+    } catch (e) {
+        console.error(e);
+        if (stale()) return;
+        typingOff();
+        // A TypeError from fetch means the request never reached the server.
+        agentSay('⚠️ ' + escapeHtml(e instanceof TypeError
+            ? "I couldn't reach the assistant — is the server still running?" : e.message));
+    } finally {
+        assistantBusy = false;
+    }
+}
+
+function applyAssistantAction(a) {
+    if (!a) return;
+    if (a.type === 'filter') {
+        // keep = {item_id: [1-based ranks]} into the lists we sent. lastResults is
+        // not changed, so a later filter still sees every original result.
+        let shown = 0;
+        for (const [id, r] of Object.entries(lastResults)) {
+            const ranks = (a.keep || {})[id] || [];
+            const kept = r.matches.filter((m, i) => ranks.includes(i + 1));
+            if (!kept.length) continue;             // items missing from keep are hidden
+            renderProductGroup(id, r.category, kept, r.query_crop, chatLog,
+                               { strategy: r.strategy, trace: r.trace });
+            shown++;
+        }
+        if (!shown) agentSay("None of the current results fit that — ask me to search again and I'll look for more.");
+    } else if (a.type === 'rerun') {
+        // Copy only the fields the assistant changed onto our pieces.
+        for (const changed of a.items || []) {
+            const item = decomposedItems.find(i => i.id === changed.id);
+            if (!item) continue;
+            for (const [k, v] of Object.entries(changed)) if (k !== 'id' && v != null) item[k] = v;
+        }
+        // The assistant's budget replaces any typed earlier: strip old price
+        // phrases from the hint so the search sees only prefs.budgetText.
+        const PRICE_ALL = new RegExp(PRICE_PHRASE.source, 'gi');
+        const cleaned = hintParts.map(h => h.replace(PRICE_ALL, '').trim()).filter(Boolean);
+        hintParts.length = 0; hintParts.push(...cleaned);
+        prefs.budgetText = a.budget_text || '';
+        if (a.count) prefs.count = a.count;
+        runSearch(a.item_ids && a.item_ids.length ? a.item_ids : null);
+    }
+    // type 'none': the reply is all there is.
+}
+
+// Clickable follow-ups: one row per search, added by endSearch. runSearch and
+// resetChat disable older rows, so only the newest one is ever active.
+const REFINE_CHIPS = ["Under ₹1000", "In blue", "Only Myntra", "Why is #1 first?"];
+function refineChips() {
+    const c = card(`<div class="refine-chips">${REFINE_CHIPS.map(t =>
+        `<button class="btn btn-ghost" type="button">${escapeHtml(t)}</button>`).join('')}</div>`);
+    c.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+        const t = b.textContent;
+        userSay(escapeHtml(t));
+        handleUserText(t);
+    }));
+}
+
 function retireInteractiveCards() {
     // Chat keeps every old card in the scrollback, and each draw/prefs card
     // uses fixed element ids (#draw-canvas, #components, #btn-prefs, ...).
@@ -266,7 +390,7 @@ function retireInteractiveCards() {
         if (el.tagName === 'BUTTON') el.disabled = true;
         el.removeAttribute('id');
     });
-    document.querySelectorAll('.draw-card button, .prefs-card button').forEach(b => b.disabled = true);
+    document.querySelectorAll('.draw-card button, .prefs-card button, .refine-chips button').forEach(b => b.disabled = true);
 }
 
 function showTextComponents() {
@@ -558,24 +682,41 @@ function renderComponents() {
 function startSearch() {
     const chosen = decomposedItems.filter(i => i.checked !== false && (i.category || '').trim());
     if (!chosen.length) { agentSay("Draw a box around a piece and give it a category (like \u201cKurta Set\u201d or \u201cHeels\u201d) so I know what to hunt for."); return; }
+    assistantMemory = freshMemory();   // a new search starts with fresh memory,
+    memorySeeded = false;              // seeded again from this search's hint
     runSearch();
 }
 
+// The free-text hint sent with a search. Newest budget (prefs.budgetText) first:
+// if typed text still holds an older budget of the same kind ("under 2000", then
+// "under 1500"), the backend's parser takes the first one it finds.
+function searchHint() {
+    return [prefs.budgetText, prefs.colorNote, ...hintParts].filter(Boolean).join('. ').trim();
+}
+
 // ---- search + streaming ----
-async function runSearch() {
+async function runSearch(onlyIds = null) {   // onlyIds: rerun just these pieces
     if (flowState === 'searching') return;
     flowState = 'searching';
     searchEnded = false;
     const mySeq = ++searchSeq;
-    const pieces = decomposedItems.filter(i => i.checked !== false && (i.category || '').trim());
-    const bits = [prefs.budgetText, prefs.colorNote].filter(Boolean);
+    const pieces = decomposedItems.filter(i => i.checked !== false && (i.category || '').trim()
+        && (!onlyIds || onlyIds.includes(i.id)));
+    // Drop results that are about to be replaced, so the assistant never sees them.
+    if (onlyIds) onlyIds.forEach(id => delete lastResults[id]);
+    else lastResults = {};
+    // Each search gets fresh agent timelines. Old steps lose their ids, otherwise
+    // agent-step-<item>-<n> from an earlier search would be found and reused.
+    Object.keys(agentTimelines).forEach(k => delete agentTimelines[k]);
+    document.querySelectorAll('.agent-step[id]').forEach(e => e.removeAttribute('id'));
+    document.querySelectorAll('.refine-chips button').forEach(b => b.disabled = true);
     const summary = `Searching for ${pieces.length} piece${pieces.length > 1 ? 's' : ''}` +
         (prefs.budgetText ? `, ${prefs.budgetText}` : '') +
         `, ${prefs.count} option${prefs.count > 1 ? 's' : ''} each — across ${MARKETPLACES.length || 6} marketplaces. Sit tight, this takes a moment ⏳`;
     agentSay(summary);
     typingOn();
 
-    const hint = [...hintParts, ...bits].join('. ').trim();
+    const hint = searchHint();
     const items = pieces.map(i => ({
         id: i.id, category: i.category, color: i.color || '', fabric: i.fabric || null,
         gender: i.gender || 'Women', pattern: i.pattern, fit: i.fit, sleeve: i.sleeve,
@@ -624,6 +765,7 @@ function endSearch(message) {          // idempotent: one ending per search
     typingOff(); _lastProgressBubble = null;
     flowState = 'done';                // typing again reruns the same pieces
     if (message) agentSay(`⚠️ ${escapeHtml(/[.!?]$/.test(message) ? message : message + '.')} Want to try again?`);
+    if (Object.keys(lastResults).length) refineChips();
     newSearchButton();
 }
 async function errorDetail(resp) {
@@ -765,6 +907,8 @@ function handleEvent(evt) {
         typingOff(); _lastProgressBubble = null;
         const matches = (data.matches && data.matches.length) ? data.matches : (data.match ? [data.match] : []);
         if (matches.length) {
+            lastResults[data.item_id] = { category: data.category, matches, query_crop: data.query_crop,
+                                          strategy: data.strategy, trace: data.agent_trace };
             agentSay(`✅ <b>${escapeHtml(data.category)}</b> — ${matches.length} option${matches.length > 1 ? 's' : ''} for you:`);
             renderProductGroup(data.item_id, data.category, matches, data.query_crop, chatLog,
                                { strategy: data.strategy, trace: data.agent_trace });
@@ -780,7 +924,7 @@ function handleEvent(evt) {
         } else if (data && data.partial) {
             agentSay("⏱️ I ran out of time before finishing every search — the results above are the best I found so far. Want to try again for more?");
         } else {
-            agentSay("That's your haul ✨ Want it tweaked? Just tell me — like <i>“same but under ₹1000”</i> or <i>“in blue”</i>. Or start fresh below.");
+            agentSay("That's your haul ✨ Tap a chip below or just tell me — like <i>“same but under ₹1000”</i>, <i>“in blue”</i> or <i>“why is #2 below #1?”</i>. Or start fresh below.");
         }
         endSearch();
     } else if (event === 'error') {
@@ -802,7 +946,8 @@ function resetChat() {
     uploadedFile = null; originalImage = null; decomposedItems = []; uploadCanvas = null;
     drawMode = false; isDrawing = false; drawStartPx = null;
     hintParts.length = 0; prefs.budgetText = ''; prefs.colorNote = ''; prefs.count = 3;
-    prefs.strategy = 'ladder';
+    // prefs.strategy is left alone: the Ladder/Agent toggle owns it.
+    lastResults = {}; assistantMemory = freshMemory(); memorySeeded = false;
     Object.keys(agentTimelines).forEach(k => delete agentTimelines[k]);
     flowState = 'await_input'; _lastProgressBubble = null;
     agentSay("Fresh start! Drop another outfit photo and let's find it 👀");
