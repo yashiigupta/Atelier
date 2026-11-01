@@ -317,6 +317,7 @@ class _StubClient:
 
     async def create(self, **kw):
         self.calls += 1
+        self.last_kwargs = kw
         if self.exc:
             raise self.exc
         return mock.Mock(choices=[mock.Mock(message=mock.Mock(content="{}"))])
@@ -336,6 +337,15 @@ class TestFunnel(unittest.TestCase):
         client = _StubClient()
         self.call(client)
         self.assertEqual(client.calls, 1)
+
+    def test_every_request_gets_a_reply_cap(self):
+        """Without max_tokens, OpenRouter reserves the model's full output limit
+        against the balance and refuses requests (402) with credits left."""
+        client = _StubClient()
+        self.call(client)
+        self.assertEqual(client.last_kwargs["max_tokens"], vb.VLM_MAX_TOKENS)
+        asyncio.run(vlm_chat(client, model="m", messages=[], max_tokens=50))
+        self.assertEqual(client.last_kwargs["max_tokens"], 50)
 
     def test_a_missing_client_raises_rather_than_being_resolved_here(self):
         """The funnel must not fetch its own client: doing so moved the injection

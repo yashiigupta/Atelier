@@ -44,6 +44,7 @@ only ever cost quality, never correctness, which is what makes failing fast here
 strictly better than waiting to be told no.
 """
 
+import os
 import re
 import time
 from typing import Callable, Optional
@@ -81,6 +82,9 @@ _DAILY_MARKERS = ("perday", "per day", "requests_per_day", "daily limit")
 BASE_COOLDOWN_S = 60.0        # first trip on a short-window limit
 DAILY_COOLDOWN_S = 900.0      # first trip when a per-day budget is named
 MAX_COOLDOWN_S = 1800.0       # hard cap, so a long run always retries eventually
+# Default reply cap for every VLM request (callers may pass their own max_tokens).
+# Generous because Gemini 2.5's thinking tokens count against it.
+VLM_MAX_TOKENS = int(os.environ.get("FSA_VLM_MAX_TOKENS", "8192"))
 ESCALATION = 2.0              # multiplier per consecutive trip
 
 _RETRY_DELAY_RE = re.compile(r"retry\s*(?:in|delay['\"]?\s*[:=]\s*['\"]?)\s*"
@@ -290,6 +294,10 @@ async def vlm_chat(client, **kwargs):
             f"(quota); skipping the request instead of waiting for a refusal"
         )
 
+    # Cap the reply length. Without max_tokens, OpenRouter reserves the model's
+    # maximum output (65k tokens) against the balance and rejects requests (402)
+    # long before the credits are really used up.
+    kwargs.setdefault("max_tokens", VLM_MAX_TOKENS)
     try:
         response = await client.chat.completions.create(**kwargs)
     except Exception as e:
