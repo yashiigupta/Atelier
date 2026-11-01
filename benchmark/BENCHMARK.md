@@ -425,3 +425,34 @@ The index is a *seeded* crawl, so recall grows as you add to it:
 Or trigger a refresh from the running app: `POST /api/index/refresh` (poll
 `GET /api/index/status`). For a server, cron the `--append` command on a
 schedule (e.g. every 6 hours).
+
+## Refinement chat accuracy
+
+30 scripted refine-chat requests (`benchmark/refinement_cases.json`) against one
+fixed set of results, each graded on the **constraint state it produces** —
+memory, action type, which pieces a rerun re-searches with which fields (or which
+ranks a filter keeps) — never by an LLM judge. Target: **≥ 80%**.
+
+```bash
+PYTHONPATH=backend ./venv/bin/python -m benchmark.refinement_eval            # LLM (needs VLM_API_KEY)
+PYTHONPATH=backend ./venv/bin/python -m benchmark.refinement_eval --rules    # rule-fallback baseline
+PYTHONPATH=backend ./venv/bin/python -m benchmark.refinement_eval --delay 12 # 15-RPM free tier
+```
+
+**Reading it.** One `PASS`/`FAIL` line per case (`[llm]`/`[rules]` = who answered;
+failures as `key: want X, got Y`), then total, by-source and by-tag counts, saved to
+`refinement_results[_rules].json` with fingerprint, commit and `llm_fallbacks`.
+Quote the ≥ 80% only from a run with `llm_fallbacks: 0` (else a WARNING prints).
+
+**Caveats.** One fixture (a kurta + a dupatta). The 30 cases and their
+expectations are author-written. The rules baseline scores 12/30 (40%), so the
+set separates a keyword parser from real understanding. Temperature 0 is not
+bit-exact across provider calls, so run twice and report both. Memory budgets are
+global, so a per-piece budget ("a different dupatta under 800") is graded by the
+rerun's piece plus the global budget. The two explain cases grade **no state
+change + an on-topic reply** (a keyword list), not the quality of the explanation.
+
+**Cost.** Most cases make 2–3 LLM calls (`MAX_STEPS` = 3), so ≤ 90 requests. At
+15 requests/minute use `--delay 12` (≈ 6–7 min): a 429 opens the VLM breaker for
+at least 60 s and the cases in that window fall back to rules (the WARNING says how
+many).
