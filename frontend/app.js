@@ -876,6 +876,7 @@ const ACTION_LABEL = {
     plan: 'Planning',
     search_marketplaces: 'Text search',
     search_by_image: 'Reverse-image search',
+    diagnose_top_matches: 'Critic',
     finish: 'Stopping',
 };
 
@@ -923,6 +924,16 @@ function renderAgentStep(itemId, category, step) {
         li = document.createElement('li');
         li.className = 'agent-step done finish';
         li.innerHTML = `<div class="agent-step-action"><b>Stopped</b> — ${escapeHtml(step.reason || '')}</div>`;
+        steps.appendChild(li);
+        scrollDown();
+        return;
+    }
+    // The critic has no "start" phase — it arrives as one finished step.
+    if (step.action === 'diagnose_top_matches') {
+        li = document.createElement('li');
+        li.className = 'agent-step done';
+        li.innerHTML = `<div class="agent-step-action"><b>Critic</b> — ${escapeHtml(step.reason || '')}: ${escapeHtml(step.explanation || '')}</div>`
+            + (step.rationale ? `<div class="agent-step-why">“${escapeHtml(step.rationale)}”</div>` : '');
         steps.appendChild(li);
         scrollDown();
         return;
@@ -1171,6 +1182,9 @@ function strategySummaryHtml(strategy, trace) {
             return `<li><div>${what}${where}</div>
                 ${t.rationale ? `<div class="agent-step-why">“${escapeHtml(t.rationale)}”</div>` : ''}
                 <div class="agent-step-out">+${t.new_candidates ?? 0} candidates${t.best_pct ? ` · best ${t.best_pct}%` : ''}</div></li>`;
+        }
+        if (t.action === 'diagnose_top_matches') {
+            return `<li><div><b>Critic</b> — ${escapeHtml(t.reason || 'unavailable')}${t.explanation ? `: ${escapeHtml(t.explanation)}` : ''}</div></li>`;
         }
         return `<li><div><b>Stopped</b> — ${escapeHtml(t.reason || '')}</div></li>`;
     }).join('');

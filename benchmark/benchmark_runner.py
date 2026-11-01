@@ -484,6 +484,9 @@ async def evaluate_query(q: dict, strategy: str = "ladder"):
                                   if t.get("action", "").startswith("search")])
                              or None),
         "agent_trace": getattr(worker, "agent_trace", None) or None,
+        # Whether the agent asked the vision critic why its matches failed.
+        "critic_used": any(t.get("action") == "diagnose_top_matches" and t.get("reason")
+                           for t in (getattr(worker, "agent_trace", None) or [])),
         # Distinct searches actually issued (counted the same way for both
         # policies, since both go through run_round()), so the A/B
         # can compare retrieval budget spent per query.
@@ -564,6 +567,7 @@ def _error_row(q: dict, err: str) -> dict:
         "query_id": q["query_id"], "split": q.get("split"), "elapsed": 0.0,
         "visual_query": bool(q.get("query_image_url")),
         "pool_size": 0, "strategy": None, "retrieval_rounds": None, "agent_trace": None,
+        "critic_used": False,
         "searches_run": 0, "replay_misses": 0, "trace_file": None,
         "top1_judged": None,
         "stages": None,

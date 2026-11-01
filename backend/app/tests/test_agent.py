@@ -21,6 +21,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
+from app.core.vlm_breaker import VLMUnavailable
 from app.planner import agent as agent_mod
 from app.planner.agent import MAX_SEARCH_CALLS, RetrievalAgent, TOOLS
 from app.planner.worker import RetrievalWorker, RoundOutcome
@@ -77,6 +78,9 @@ class _FakeClient:
         turn = self._turns.pop(0) if self._turns else []
         if isinstance(turn, Exception):
             raise turn
+        if isinstance(turn, str):   # a plain JSON reply, e.g. the critic's verdict
+            msg = SimpleNamespace(content=turn, tool_calls=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
         msg = SimpleNamespace(content="" if turn else "I think we're done.",
                               tool_calls=turn or None)
         return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
@@ -126,7 +130,8 @@ class TestToolContract(unittest.TestCase):
             for req in f["parameters"]["required"]:
                 self.assertIn(req, f["parameters"]["properties"])
             names.add(f["name"])
-        self.assertEqual(names, {"search_marketplaces", "search_by_image", "finish"})
+        self.assertEqual(names, {"search_marketplaces", "search_by_image",
+                                 "diagnose_top_matches", "finish"})
 
     def test_marketplace_enum_is_derived_not_hardcoded(self):
         from app.planner.worker import MARKETPLACE_NAMES
@@ -294,6 +299,114 @@ class TestBudgets(_AgentHarness):
         self.assertEqual(len(image_rounds), 1,
                          "the index returns the same neighbours; repeating wastes budget")
 
+
+class TestCritic(_AgentHarness):
+    """diagnose_top_matches: one vision call that says WHY the matches fail."""
+
+    def _setup(self, w, best=0.55):
+        m = _match(best)
+        self._stub_round(w, best_after=m)
+        w._scored_by_url[m.product.url] = m
+        w._image_cache[m.product.image_url] = b"img"   # so no download is attempted
+
+    @staticmethod
+    def _verdict(reason, query="women brown ruffle top"):
+        return json.dumps({"reason": reason, "explanation": "shape fine, colour off",
+                           "suggested_query": query})
+
+    @staticmethod
+    def _diagnose(cid="d1"):
+        return [_tool_call(cid, "diagnose_top_matches", {"rationale": "why?"})]
+
+    @staticmethod
+    def _search(cid, query):
+        return [_tool_call(cid, "search_marketplaces", {"query": query, "rationale": "r"})]
+
+    def _tool_results(self, name):
+        last = self._client.requests[-1]["messages"]
+        return [json.loads(m["content"]) for m in last
+                if m.get("role") == "tool" and m["name"] == name]
+
+    def test_diagnosis_then_corrective_search(self):
+        w = _worker()
+        self._setup(w)
+        a = self._agent(w, [
+            self._search("c1", "brown top"), self._diagnose(), self._verdict("wrong_color"),
+            self._search("c2", "women brown ruffle top"),
+            [_tool_call("c3", "finish", {"reason": "done"})],
+        ])
+        _run(a.run())
+        res = self._tool_results("diagnose_top_matches")[0]
+        self.assertEqual(res["reason"], "wrong_colour", "'color' is normalised")
+        self.assertIn("search_marketplaces", res["next_action"])
+        critic_req = self._client.requests[2]
+        images = [p for p in critic_req["messages"][0]["content"] if p["type"] == "image_url"]
+        self.assertEqual(len(images), 2, "the crop + one match photo")
+        prompt = critic_req["messages"][0]["content"][0]["text"]
+        self.assertIn("Image 1:", prompt)
+        self.assertNotIn("%", prompt, "no scores, so the critic judges independently")
+        self.assertEqual([r["query"] for r in self.rounds], ["brown top", "women brown ruffle top"])
+        entry = next(t for t in a.trace if t["action"] == "diagnose_top_matches")
+        self.assertEqual(entry["best_pct_before"], 55)
+        self.assertEqual(entry["rationale"], "why?")
+        self.assertEqual(a.search_calls, 2, "a diagnosis is not a search")
+
+    def test_ok_means_finish(self):
+        w = _worker()
+        self._setup(w)
+        a = self._agent(w, [self._search("c1", "brown top"), self._diagnose(), self._verdict("ok"),
+                            [_tool_call("c3", "finish", {"reason": "done"})]])
+        _run(a.run())
+        self.assertEqual(self._tool_results("diagnose_top_matches")[0]["next_action"], "finish")
+
+    def test_second_diagnosis_is_refused_even_if_the_first_failed(self):
+        for first_reply in (self._verdict("wrong_category"), "not json"):
+            w = _worker()
+            self._setup(w)
+            a = self._agent(w, [
+                self._search("c1", "brown top"), self._diagnose("d1"), first_reply,
+                self._diagnose("d2"), [_tool_call("c3", "finish", {"reason": "done"})],
+            ])
+            _run(a.run())
+            self.assertEqual(len(self._client.requests), 5, "4 agent turns + 1 critic call")
+            self.assertIn("already diagnosed", self._tool_results("diagnose_top_matches")[1]["error"])
+
+    def test_bad_critic_reply_is_an_error_not_a_crash(self):
+        for reply in ("not json", self._verdict("too_expensive"),
+                      VLMUnavailable("breaker open")):
+            w = _worker()
+            self._setup(w, best=0.61)
+            a = self._agent(w, [self._search("c1", "brown top"), self._diagnose(), reply,
+                                [_tool_call("c3", "finish", {"reason": "done"})]])
+            result = _run(a.run())
+            self.assertIn("critic unavailable", self._tool_results("diagnose_top_matches")[0]["error"])
+            self.assertIn("error", a.trace[-2], "the failed diagnosis is in the trace")
+            self.assertEqual(a.trace[-1]["action"], "finish", "the agent still finishes")
+            self.assertAlmostEqual(result.fars_score, 0.61, msg="best match is kept")
+
+    def test_refused_without_a_crop_or_without_matches(self):
+        no_crop = _worker(crop_bytes=None)
+        self._setup(no_crop)
+        no_crop.best_overall = _match(0.55)   # matches exist, the photo doesn't
+        for w in (no_crop, _worker()):          # the second has a photo, no matches
+            a = self._agent(w, [self._diagnose(), [_tool_call("c3", "finish", {"reason": "x"})]])
+            _run(a.run())
+            self.assertEqual(len(self._client.requests), 2, "no critic call was made")
+            self.assertIn("error", self._tool_results("diagnose_top_matches")[0])
+
+    def test_refused_near_the_deadline_without_using_up_the_diagnosis(self):
+        w = _worker()
+        self._setup(w)
+        a = self._agent(w, [self._search("c1", "brown top"), self._diagnose(),
+                            [_tool_call("c3", "finish", {"reason": "done"})]],
+                        deadline_s=agent_mod.LLM_TIMEOUT_S - 1)
+        _run(a.run())
+        self.assertEqual(len(self._client.requests), 3, "no critic call was made")
+        self.assertIn("not enough time", self._tool_results("diagnose_top_matches")[0]["error"])
+        # With time available again, the one diagnosis is still there to use.
+        a.deadline_s = 100
+        self._client._turns.append(self._verdict("wrong_pattern"))
+        self.assertEqual(_run(a._do_diagnose({}))["reason"], "wrong_pattern")
 
 class TestFallbackContract(_AgentHarness):
     def test_no_vlm_configured_means_no_agent(self):

@@ -44,6 +44,7 @@ DESIGN CONSTRAINTS
     and nothing else.
 """
 
+import base64
 import json
 import time
 from typing import Any, Dict, List, Optional
@@ -71,6 +72,39 @@ MAX_SEARCH_CALLS = 6       # actual retrieval rounds — the expensive resource
 # and a truncated agent run is strictly worse than a completed ladder run.
 AGENT_DEADLINE_S = 100.0
 LLM_TIMEOUT_S = 25
+
+# The critic (diagnose_top_matches): one vision call that says WHY the current
+# best matches fail. The reason comes from a fixed list so code, not the model,
+# decides the recommended next move.
+CRITIC_REASONS = ("wrong_category", "wrong_colour", "wrong_pattern",
+                  "crop_unclear", "hard_to_describe", "ok")
+NEXT_ACTION = {
+    "wrong_category": "search_marketplaces with a different category noun; try suggested_query",
+    "wrong_colour": "search_marketplaces restating the colour (base family); try suggested_query",
+    "wrong_pattern": "search_marketplaces naming the print/pattern; try suggested_query",
+    "crop_unclear": "photo is unreliable: search_marketplaces with suggested_query, NOT search_by_image",
+    "hard_to_describe": "search_by_image if not yet used, else search_marketplaces with suggested_query",
+    "ok": "finish",
+}
+CRITIC_PROMPT = (
+    "Image 0 is a photo of a garment a shopper wants (category: {category}, colour: {color}, pattern: {pattern}).\n"
+    "{images}: the best marketplace matches found so far, but none has reached the target score yet:\n{listing}\n\n"
+    "Pick the ONE main reason they fail:\n"
+    "- wrong_category: a different type of garment\n"
+    "- wrong_colour: right type, wrong colour\n"
+    "- wrong_pattern: right type and colour, wrong print/pattern/embroidery\n"
+    "- crop_unclear: Image 0 is cut off, blurry, or mostly background/another garment\n"
+    "- hard_to_describe: a distinctive look the words above do not capture\n"
+    "- ok: at least one product really is a close match\n"
+    'Return ONLY JSON: {{"reason": "<one of the above>", "explanation": "<one short sentence>", '
+    '"suggested_query": "<better search phrase, worded like a seller title>"}}'
+)
+
+
+def _image_part(img: bytes) -> Dict[str, Any]:
+    """One image as an OpenAI-style content part (same format as worker._verify_call)."""
+    b64 = base64.b64encode(img).decode("utf-8")
+    return {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
 
 
 TOOLS = [
@@ -137,6 +171,26 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "diagnose_top_matches",
+            "description": (
+                "Ask a vision critic to compare the shopper's photo with the current top 3 "
+                "matches and say WHY they don't match (wrong_category, wrong_colour, "
+                "wrong_pattern, crop_unclear, hard_to_describe, ok). Returns the reason, a "
+                "suggested seller-style query and the recommended next action. Does not "
+                "search. Usable once."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "rationale": {"type": "string", "description": "Why diagnose now."}
+                },
+                "required": ["rationale"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "finish",
             "description": (
                 "Stop searching and return the best match found. Call this when the best "
@@ -183,6 +237,9 @@ Strategy:
 - Start with how a seller would title the item, not how a shopper would describe it.
 - Change ONE thing per query so you can tell what helped.
 - You have a small budget. Do not burn it on near-identical rephrasings.
+- If a search leaves the best match below target and the counts above don't explain \
+why, call `diagnose_top_matches` once, then make ONE corrective move following its \
+`next_action`.
 - Call `finish` as soon as the score is good enough, or once queries stop helping. \
 Stopping early is correct behaviour, not giving up."""
 
@@ -200,6 +257,7 @@ class RetrievalAgent:
         self.search_calls = 0
         self.steps = 0
         self.image_search_used = False
+        self.diagnosis_used = False
         self.trace: List[Dict[str, Any]] = []
         self._started = 0.0
 
@@ -348,6 +406,81 @@ class RetrievalAgent:
                                        if self.w.best_overall else 0})
         return obs
 
+    async def _do_diagnose(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """The critic: one vision call that says WHY the top matches fail.
+
+        It does not search, so it costs no search budget. It never raises: a
+        failed critic is reported back and the agent decides from its observations."""
+        if self.diagnosis_used:
+            return {"error": "already diagnosed once; act on that diagnosis"}
+        if not self.w.crop_bytes:
+            return {"error": "no reference photo for this item; nothing to compare"}
+        if not self.w.best_overall:
+            return {"error": "no matches yet; search first"}
+        # The critic call can take up to LLM_TIMEOUT_S; refuse (without using up
+        # the one diagnosis) rather than run past the agent's deadline.
+        if self.deadline_s - (time.monotonic() - self._started) < LLM_TIMEOUT_S:
+            return {"error": "not enough time left to diagnose"}
+        self.diagnosis_used = True
+        entry = {"step": self.steps, "action": "diagnose_top_matches",
+                 "rationale": args.get("rationale") or "",
+                 "best_pct_before": int(self.w.best_overall.fars_score * 100)}
+
+        # The current top 3. Their photos were downloaded for scoring, so these
+        # are cache hits, not new downloads.
+        top3 = sorted(self.w._scored_by_url.values(),
+                      key=lambda m: m.fars_score, reverse=True)[:3]
+        shown = []
+        for m in top3:
+            img = await self.w.fetch_image_bytes(m.product.image_url)
+            if img:
+                shown.append((m, img))
+        if not shown:
+            self.trace.append({**entry, "error": "could not load the match photos"})
+            return {"error": "could not load the match photos; decide from the observations"}
+
+        # No scores in the listing, so the critic gives its own opinion.
+        it = self.w.query_item
+        listing = "\n".join(f"Product {i}: {m.product.brand} - {m.product.title[:90]}"
+                            for i, (m, _) in enumerate(shown, start=1))
+        prompt = CRITIC_PROMPT.format(
+            category=it.category, color=it.color or "unknown",
+            pattern=it.pattern or "unknown", listing=listing,
+            images="Image 1" if len(shown) == 1 else f"Images 1-{len(shown)}")
+        content = [{"type": "text", "text": prompt}, _image_part(self.w.crop_bytes)]
+        content += [_image_part(img) for _, img in shown]
+
+        try:
+            response = await vlm_chat(
+                get_openai_client(),
+                model=get_vlm_model(),
+                messages=[{"role": "user", "content": content}],
+                response_format={"type": "json_object"},
+                temperature=0,
+                timeout=LLM_TIMEOUT_S,
+            )
+            data = json.loads(response.choices[0].message.content)
+            reason = str(data.get("reason", "")).strip().lower().replace("color", "colour")
+            if reason not in CRITIC_REASONS:
+                raise ValueError(f"unknown reason {reason!r}")
+            verdict = {"reason": reason,
+                       "explanation": str(data.get("explanation", "")).strip()[:200],
+                       "suggested_query": str(data.get("suggested_query", "")).strip()[:100]}
+        except Exception as e:
+            log.warning(f"Critic failed: {e}")
+            self.trace.append({**entry, "error": str(e)})
+            return {"error": f"critic unavailable ({e}); decide from the observations"}
+
+        # Code, not the model, maps the reason to the next move.
+        next_action = NEXT_ACTION[reason]
+        self.w.log(
+            f"Agent step {self.steps}: critic says {reason} — {verdict['explanation']}",
+            agent_step={"step": self.steps, "action": "diagnose_top_matches",
+                        "phase": "result", "rationale": entry["rationale"], **verdict},
+        )
+        self.trace.append({**entry, **verdict, "next_action": next_action})
+        return {**verdict, "next_action": next_action, "budget": self._budget_note()}
+
     # ------------------------------------------------------------------ #
     # The loop
     # ------------------------------------------------------------------ #
@@ -473,6 +606,8 @@ class RetrievalAgent:
                     result = await self._do_search(args)
                 elif name == "search_by_image":
                     result = await self._do_image_search(args)
+                elif name == "diagnose_top_matches":
+                    result = await self._do_diagnose(args)
                 else:
                     result = {"error": f"unknown tool '{name}'"}
 
