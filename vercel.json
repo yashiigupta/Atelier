@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "installCommand": "echo 'no install needed'",
+  "buildCommand": "bash demo/build.sh",
+  "outputDirectory": "demo/dist"
+}

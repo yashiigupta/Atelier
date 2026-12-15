@@ -1,0 +1,18 @@
+/* Banner for the recorded demo (demo/demo.js). Uses the app's colour variables. */
+.demo-banner {
+    display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+    padding: 8px 16px;
+    background: var(--bg-elev); border-bottom: 1px solid var(--border-2);
+    color: var(--text); font: 14px/1.4 Inter, system-ui, sans-serif;
+}
+.demo-banner p { margin: 0; }
+.demo-banner a { color: var(--accent-2); }
+.demo-samples { display: flex; gap: 8px; flex-wrap: wrap; }
+.demo-samples button {
+    width: 40px; height: 52px; padding: 0; cursor: pointer;
+    border: 2px solid var(--border-2); border-radius: 6px; overflow: hidden; background: none;
+}
+.demo-samples button:hover, .demo-samples button:focus-visible { border-color: var(--accent); }
+.demo-samples img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.demo-notice { color: var(--warn); }
+.demo-notice:empty { display: none; }

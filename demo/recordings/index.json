@@ -1,0 +1,17 @@
+[
+ {
+  "file": "look1-kurta-set.json",
+  "image": "look1-kurta-set.jpg",
+  "label": "Kurta Set + Handbag"
+ },
+ {
+  "file": "look2-co-ord.json",
+  "image": "look2-co-ord.jpg",
+  "label": "Co-ord Set"
+ },
+ {
+  "file": "look3-menswear.json",
+  "image": "look3-menswear.jpg",
+  "label": "Shirt + Trousers + Loafers"
+ }
+]

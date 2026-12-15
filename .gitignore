@@ -25,3 +25,7 @@ data/
 # --- Node (frontend is currently static files, no build step) ---
 node_modules/
 benchmark/labelling*.html
+
+# --- Recorded demo build output (demo/build.sh) ---
+demo/dist/
+demo/server.log

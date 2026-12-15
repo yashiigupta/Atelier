@@ -1,0 +1,1431 @@
+{
+ "meta": {
+  "name": "Atelier",
+  "version": "0.2.0",
+  "marketplaces": [
+   "Amazon",
+   "Myntra",
+   "Flipkart",
+   "Ajio",
+   "Meesho",
+   "Savana"
+  ],
+  "marketplace_count": 6
+ },
+ "capabilities": {
+  "vlm": {
+   "configured": true,
+   "model": "gemini-3.1-flash-lite"
+  },
+  "embedding_model": "patrickjohncyh/fashion-clip",
+  "visual_calibration": "fitted-logistic(a=7.396,b=-4.281) for patrickjohncyh/fashion-clip",
+  "garment_segmentation": true,
+  "catalog_index": true
+ },
+ "benchmark": {
+  "status": "stale",
+  "timestamp": "2026-08-01T22:08:08.901083+05:30",
+  "provenance": {
+   "code_fingerprint": "0b0ff55e1f8e3f47",
+   "git_commit": "79bff20",
+   "git_dirty": true,
+   "confidence_threshold": 0.9,
+   "embedding_model": "patrickjohncyh/fashion-clip",
+   "visual_calibration": "fitted-logistic(a=7.396,b=-4.281) for patrickjohncyh/fashion-clip",
+   "vlm_model": "gemini-2.5-flash",
+   "vlm_configured": true,
+   "search_strategy": "ladder"
+  },
+  "metrics": {
+   "Fashion Search Agent": {
+    "verified": {
+     "hit@1": 0.4,
+     "hit@5": 0.7,
+     "hit@10": 0.8,
+     "recall@1": 0.049,
+     "recall@5": 0.182,
+     "recall@10": 0.293,
+     "precision@1": 0.4,
+     "precision@5": 0.28,
+     "precision@10": 0.22,
+     "mrr": 0.531,
+     "ndcg@5": 0.32,
+     "pool_recall": 0.482,
+     "pool_hit": 0.8,
+     "ece": 0.494,
+     "ece_bins": 10,
+     "mean_confidence": 0.894,
+     "n_queries": 10,
+     "ranking_conversion": 0.5
+    },
+    "ground_truth_coverage": 1.0,
+    "pipeline_completion_rate": 1.0,
+    "self_graded_proxy": {
+     "warning": "Computed from the system's own FARS scores. A self-consistency diagnostic, NOT accuracy. Never quote.",
+     "hit@1": 0.6,
+     "hit@5": 0.8,
+     "hit@10": 0.9
+    },
+    "mean_confidence": 0.894,
+    "latency_seconds": {
+     "mean": 73.7,
+     "p50": 35.0,
+     "p95": 235.3,
+     "max": 235.3
+    },
+    "stage_latency": {
+     "available": true,
+     "queries_measured": 10,
+     "wall_clock_s": 736.545,
+     "attributed_s": 735.772,
+     "coverage": 0.999,
+     "slowest_stage": "scrape",
+     "stages": {
+      "scrape": {
+       "total_s": 249.813,
+       "share": 0.339,
+       "calls": 24,
+       "items": 144,
+       "mean_s": 24.98,
+       "p50_s": 13.44,
+       "p95_s": 61.6,
+       "queries_touching": 10
+      },
+      "embed": {
+       "total_s": 248.303,
+       "share": 0.337,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 24.83,
+       "p50_s": 18.73,
+       "p95_s": 51.66,
+       "queries_touching": 10
+      },
+      "image_fetch": {
+       "total_s": 186.623,
+       "share": 0.253,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 18.66,
+       "p50_s": 5.89,
+       "p95_s": 115.52,
+       "queries_touching": 10
+      },
+      "verify": {
+       "total_s": 25.474,
+       "share": 0.035,
+       "calls": 2,
+       "items": 16,
+       "mean_s": 25.47,
+       "p50_s": 25.47,
+       "p95_s": 25.47,
+       "queries_touching": 1
+      },
+      "score": {
+       "total_s": 16.747,
+       "share": 0.023,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 1.67,
+       "p50_s": 0.15,
+       "p95_s": 5.64,
+       "queries_touching": 10
+      },
+      "index": {
+       "total_s": 6.706,
+       "share": 0.009,
+       "calls": 4,
+       "items": 0,
+       "mean_s": 1.68,
+       "p50_s": 0.68,
+       "p95_s": 4.61,
+       "queries_touching": 4
+      },
+      "explain": {
+       "total_s": 1.982,
+       "share": 0.003,
+       "calls": 10,
+       "items": 30,
+       "mean_s": 0.2,
+       "p50_s": 0.0,
+       "p95_s": 1.95,
+       "queries_touching": 10
+      },
+      "gate": {
+       "total_s": 0.124,
+       "share": 0.0,
+       "calls": 48,
+       "items": 3696,
+       "mean_s": 0.01,
+       "p50_s": 0.01,
+       "p95_s": 0.03,
+       "queries_touching": 10
+      }
+     },
+     "note": "Stage seconds are wall-clock occupancy under a concurrent pipeline, so they may sum to more than wall_clock_s. Compare shares between stages, not against 100%."
+    },
+    "verify_cost": {
+     "api_calls": 2,
+     "skipped_breaker": 96,
+     "breaker": {
+      "open": true,
+      "remaining_s": 635.3,
+      "trips": 1,
+      "skipped_requests": 0,
+      "last_reason": "RateLimitError: Error code: 429 - [{'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https:/"
+     },
+     "api_calls_per_query": 0.2,
+     "verdicts_served": 112,
+     "cache_hits": 0,
+     "cache_misses": 112,
+     "cache_hit_rate": 0.0,
+     "cache_enabled": true,
+     "cache_entries": 157
+    },
+    "query_mix": {
+     "total": 10,
+     "visual_queries": 4,
+     "text_only_queries": 6,
+     "mean_pool_size": 214.6
+    }
+   }
+  },
+  "ab_index": {
+   "index_off": {
+    "verified": {
+     "hit@1": 0.3,
+     "hit@5": 0.6,
+     "hit@10": 0.7,
+     "recall@1": 0.041,
+     "recall@5": 0.121,
+     "recall@10": 0.25,
+     "precision@1": 0.3,
+     "precision@5": 0.18,
+     "precision@10": 0.19,
+     "mrr": 0.413,
+     "ndcg@5": 0.224,
+     "pool_recall": 0.401,
+     "pool_hit": 0.8,
+     "ece": 0.593,
+     "ece_bins": 10,
+     "mean_confidence": 0.894,
+     "n_queries": 10,
+     "ranking_conversion": 0.375
+    },
+    "ground_truth_coverage": 1.0,
+    "pipeline_completion_rate": 1.0,
+    "self_graded_proxy": {
+     "warning": "Computed from the system's own FARS scores. A self-consistency diagnostic, NOT accuracy. Never quote.",
+     "hit@1": 0.6,
+     "hit@5": 0.7,
+     "hit@10": 0.9
+    },
+    "mean_confidence": 0.894,
+    "latency_seconds": {
+     "mean": 50.1,
+     "p50": 19.6,
+     "p95": 158.3,
+     "max": 158.3
+    },
+    "stage_latency": {
+     "available": true,
+     "queries_measured": 10,
+     "wall_clock_s": 500.516,
+     "attributed_s": 493.254,
+     "coverage": 0.985,
+     "slowest_stage": "scrape",
+     "stages": {
+      "scrape": {
+       "total_s": 251.531,
+       "share": 0.503,
+       "calls": 24,
+       "items": 144,
+       "mean_s": 25.15,
+       "p50_s": 10.19,
+       "p95_s": 70.93,
+       "queries_touching": 10
+      },
+      "embed": {
+       "total_s": 125.898,
+       "share": 0.252,
+       "calls": 24,
+       "items": 2214,
+       "mean_s": 12.59,
+       "p50_s": 4.4,
+       "p95_s": 63.59,
+       "queries_touching": 10
+      },
+      "image_fetch": {
+       "total_s": 92.73,
+       "share": 0.185,
+       "calls": 24,
+       "items": 2214,
+       "mean_s": 9.27,
+       "p50_s": 5.23,
+       "p95_s": 23.48,
+       "queries_touching": 10
+      },
+      "score": {
+       "total_s": 18.078,
+       "share": 0.036,
+       "calls": 24,
+       "items": 2214,
+       "mean_s": 1.81,
+       "p50_s": 0.01,
+       "p95_s": 6.73,
+       "queries_touching": 10
+      },
+      "verify": {
+       "total_s": 4.908,
+       "share": 0.01,
+       "calls": 1,
+       "items": 8,
+       "mean_s": 4.91,
+       "p50_s": 4.91,
+       "p95_s": 4.91,
+       "queries_touching": 1
+      },
+      "gate": {
+       "total_s": 0.108,
+       "share": 0.0,
+       "calls": 48,
+       "items": 3649,
+       "mean_s": 0.01,
+       "p50_s": 0.01,
+       "p95_s": 0.03,
+       "queries_touching": 10
+      },
+      "explain": {
+       "total_s": 0.001,
+       "share": 0.0,
+       "calls": 10,
+       "items": 30,
+       "mean_s": 0.0,
+       "p50_s": 0.0,
+       "p95_s": 0.0,
+       "queries_touching": 10
+      }
+     },
+     "note": "Stage seconds are wall-clock occupancy under a concurrent pipeline, so they may sum to more than wall_clock_s. Compare shares between stages, not against 100%."
+    },
+    "verify_cost": {
+     "api_calls": 1,
+     "skipped_breaker": 104,
+     "breaker": {
+      "open": true,
+      "remaining_s": 425.0,
+      "trips": 1,
+      "skipped_requests": 0,
+      "last_reason": "RateLimitError: Error code: 429 - [{'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https:/"
+     },
+     "api_calls_per_query": 0.1,
+     "verdicts_served": 112,
+     "cache_hits": 0,
+     "cache_misses": 112,
+     "cache_hit_rate": 0.0,
+     "cache_enabled": true,
+     "cache_entries": 141
+    },
+    "query_mix": {
+     "total": 10,
+     "visual_queries": 4,
+     "text_only_queries": 6,
+     "mean_pool_size": 221.4
+    }
+   },
+   "index_on": {
+    "verified": {
+     "hit@1": 0.4,
+     "hit@5": 0.7,
+     "hit@10": 0.8,
+     "recall@1": 0.049,
+     "recall@5": 0.182,
+     "recall@10": 0.293,
+     "precision@1": 0.4,
+     "precision@5": 0.28,
+     "precision@10": 0.22,
+     "mrr": 0.531,
+     "ndcg@5": 0.32,
+     "pool_recall": 0.482,
+     "pool_hit": 0.8,
+     "ece": 0.494,
+     "ece_bins": 10,
+     "mean_confidence": 0.894,
+     "n_queries": 10,
+     "ranking_conversion": 0.5
+    },
+    "ground_truth_coverage": 1.0,
+    "pipeline_completion_rate": 1.0,
+    "self_graded_proxy": {
+     "warning": "Computed from the system's own FARS scores. A self-consistency diagnostic, NOT accuracy. Never quote.",
+     "hit@1": 0.6,
+     "hit@5": 0.8,
+     "hit@10": 0.9
+    },
+    "mean_confidence": 0.894,
+    "latency_seconds": {
+     "mean": 73.7,
+     "p50": 35.0,
+     "p95": 235.3,
+     "max": 235.3
+    },
+    "stage_latency": {
+     "available": true,
+     "queries_measured": 10,
+     "wall_clock_s": 736.545,
+     "attributed_s": 735.772,
+     "coverage": 0.999,
+     "slowest_stage": "scrape",
+     "stages": {
+      "scrape": {
+       "total_s": 249.813,
+       "share": 0.339,
+       "calls": 24,
+       "items": 144,
+       "mean_s": 24.98,
+       "p50_s": 13.44,
+       "p95_s": 61.6,
+       "queries_touching": 10
+      },
+      "embed": {
+       "total_s": 248.303,
+       "share": 0.337,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 24.83,
+       "p50_s": 18.73,
+       "p95_s": 51.66,
+       "queries_touching": 10
+      },
+      "image_fetch": {
+       "total_s": 186.623,
+       "share": 0.253,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 18.66,
+       "p50_s": 5.89,
+       "p95_s": 115.52,
+       "queries_touching": 10
+      },
+      "verify": {
+       "total_s": 25.474,
+       "share": 0.035,
+       "calls": 2,
+       "items": 16,
+       "mean_s": 25.47,
+       "p50_s": 25.47,
+       "p95_s": 25.47,
+       "queries_touching": 1
+      },
+      "score": {
+       "total_s": 16.747,
+       "share": 0.023,
+       "calls": 24,
+       "items": 2146,
+       "mean_s": 1.67,
+       "p50_s": 0.15,
+       "p95_s": 5.64,
+       "queries_touching": 10
+      },
+      "index": {
+       "total_s": 6.706,
+       "share": 0.009,
+       "calls": 4,
+       "items": 0,
+       "mean_s": 1.68,
+       "p50_s": 0.68,
+       "p95_s": 4.61,
+       "queries_touching": 4
+      },
+      "explain": {
+       "total_s": 1.982,
+       "share": 0.003,
+       "calls": 10,
+       "items": 30,
+       "mean_s": 0.2,
+       "p50_s": 0.0,
+       "p95_s": 1.95,
+       "queries_touching": 10
+      },
+      "gate": {
+       "total_s": 0.124,
+       "share": 0.0,
+       "calls": 48,
+       "items": 3696,
+       "mean_s": 0.01,
+       "p50_s": 0.01,
+       "p95_s": 0.03,
+       "queries_touching": 10
+      }
+     },
+     "note": "Stage seconds are wall-clock occupancy under a concurrent pipeline, so they may sum to more than wall_clock_s. Compare shares between stages, not against 100%."
+    },
+    "verify_cost": {
+     "api_calls": 2,
+     "skipped_breaker": 96,
+     "breaker": {
+      "open": true,
+      "remaining_s": 635.3,
+      "trips": 1,
+      "skipped_requests": 0,
+      "last_reason": "RateLimitError: Error code: 429 - [{'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https:/"
+     },
+     "api_calls_per_query": 0.2,
+     "verdicts_served": 112,
+     "cache_hits": 0,
+     "cache_misses": 112,
+     "cache_hit_rate": 0.0,
+     "cache_enabled": true,
+     "cache_entries": 157
+    },
+    "query_mix": {
+     "total": 10,
+     "visual_queries": 4,
+     "text_only_queries": 6,
+     "mean_pool_size": 214.6
+    }
+   },
+   "headline_metric": "verified_hit@1",
+   "lift": 0.1,
+   "lift_available": true
+  },
+  "ab_strategy": null,
+  "baselines": {},
+  "honesty_notes": [
+   "Ground truth: 10/10 queries have human labels (known_product_urls / related_product_urls).",
+   "Visual coverage: 4/10 queries supplied a reference image; the remaining 6 exercised text retrieval only.",
+   "Verified metrics treat any UNLABELLED retrieved product as irrelevant, so they are a lower bound on true performance.",
+   "self_graded_proxy is computed from the system's own FARS scores. It is a consistency diagnostic, not accuracy, and is never used as the headline.",
+   "No Google Lens / marketplace baseline numbers are included because they cannot be scripted; measure manually per BENCHMARK.md and record them in benchmark/baselines.json."
+  ],
+  "per_query": [
+   {
+    "query_id": 1,
+    "elapsed": 235.3,
+    "visual_query": true,
+    "pool_size": 609,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 235.298,
+     "attributed_s": 235.114,
+     "coverage": 0.999,
+     "stages": {
+      "scrape": {
+       "seconds": 61.596,
+       "calls": 6,
+       "items": 36,
+       "share": 0.262
+      },
+      "index": {
+       "seconds": 0.677,
+       "calls": 1,
+       "items": 0,
+       "share": 0.003
+      },
+      "gate": {
+       "seconds": 0.029,
+       "calls": 12,
+       "items": 917,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 115.519,
+       "calls": 6,
+       "items": 609,
+       "share": 0.491
+      },
+      "embed": {
+       "seconds": 51.656,
+       "calls": 6,
+       "items": 609,
+       "share": 0.22
+      },
+      "score": {
+       "seconds": 5.637,
+       "calls": 6,
+       "items": 609,
+       "share": 0.024
+      },
+      "explain": {
+       "seconds": 0.0,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 48,
+     "skipped_breaker": 48
+    },
+    "has_labels": true,
+    "labelled_total": 7,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 0.0,
+     "hit@10": 1.0,
+     "recall@1": 0.0,
+     "recall@5": 0.0,
+     "recall@10": 0.429,
+     "precision@1": 0.0,
+     "precision@5": 0.0,
+     "precision@10": 0.3,
+     "mrr": 0.143,
+     "ndcg@5": 0.0,
+     "pool_recall": 0.571,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.848,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Women's Pure Cotton Kurta Pant Set | Rust Orange Warli Print Straight Kurti with Matching Pant | 3/4 Sleeve Round Neck | Festive Ethnic Set for Women",
+     "marketplace": "Amazon",
+     "url": "https://www.amazon.in/Womens-Straight-Matching-Festive-Regular/dp/B0H67X2QYC/ref=sr_1_57",
+     "fars": 0.848,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 2,
+    "elapsed": 108.63,
+    "visual_query": true,
+    "pool_size": 348,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 108.632,
+     "attributed_s": 108.432,
+     "coverage": 0.998,
+     "stages": {
+      "scrape": {
+       "seconds": 35.657,
+       "calls": 4,
+       "items": 24,
+       "share": 0.328
+      },
+      "index": {
+       "seconds": 4.614,
+       "calls": 1,
+       "items": 0,
+       "share": 0.042
+      },
+      "gate": {
+       "seconds": 0.031,
+       "calls": 8,
+       "items": 630,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 31.608,
+       "calls": 4,
+       "items": 348,
+       "share": 0.291
+      },
+      "embed": {
+       "seconds": 31.954,
+       "calls": 4,
+       "items": 348,
+       "share": 0.294
+      },
+      "score": {
+       "seconds": 4.567,
+       "calls": 4,
+       "items": 348,
+       "share": 0.042
+      },
+      "explain": {
+       "seconds": 0.001,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 32,
+     "skipped_breaker": 32
+    },
+    "has_labels": true,
+    "labelled_total": 1,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 0.0,
+     "hit@10": 0.0,
+     "recall@1": 0.0,
+     "recall@5": 0.0,
+     "recall@10": 0.0,
+     "precision@1": 0.0,
+     "precision@5": 0.0,
+     "precision@10": 0.0,
+     "mrr": 0.0,
+     "ndcg@5": 0.0,
+     "pool_recall": 0.0,
+     "pool_hit": 0.0
+    },
+    "confidence": 0.786,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Women Straight Fit Mid Rise Blue Jeans",
+     "marketplace": "Flipkart",
+     "url": "https://www.flipkart.com/dressberry-straight-fit-women-blue-jeans/p/itmf06292931d8ac?pid=JEAHPBKYAMXDWVU6&lid=LSTJEAHPBKYAMXDWVU6HIYUGE&marketplace=FLIPKART&q=Women+blue+Straight+Jeans&store=clo%2Fvua%2Fk58%2F4hp&srno=s_2_49&otracker=search&fm=organic&iid=f9555eb8-abfa-4e3d-b5a9-2dc616ec860d.JEAHPBKYAMXDWVU6.SEARCH&ppt=None&ppn=None&ssid=uj58yb1xu80000001785601845416&qH=d9baee0807fa152c&ov_redirect=true",
+     "fars": 0.786,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 3,
+    "elapsed": 30.36,
+    "visual_query": true,
+    "pool_size": 146,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 30.367,
+     "attributed_s": 30.336,
+     "coverage": 0.999,
+     "stages": {
+      "scrape": {
+       "seconds": 10.668,
+       "calls": 1,
+       "items": 6,
+       "share": 0.351
+      },
+      "index": {
+       "seconds": 0.809,
+       "calls": 1,
+       "items": 0,
+       "share": 0.027
+      },
+      "gate": {
+       "seconds": 0.004,
+       "calls": 2,
+       "items": 184,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 3.034,
+       "calls": 1,
+       "items": 146,
+       "share": 0.1
+      },
+      "embed": {
+       "seconds": 14.047,
+       "calls": 1,
+       "items": 146,
+       "share": 0.463
+      },
+      "score": {
+       "seconds": 1.773,
+       "calls": 1,
+       "items": 146,
+       "share": 0.058
+      },
+      "explain": {
+       "seconds": 0.001,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 8,
+     "skipped_breaker": 8
+    },
+    "has_labels": true,
+    "labelled_total": 7,
+    "proxy": {
+     "hit@1": 0.0,
+     "hit@5": 0.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.143,
+     "recall@5": 0.429,
+     "recall@10": 0.571,
+     "precision@1": 1.0,
+     "precision@5": 0.6,
+     "precision@10": 0.4,
+     "mrr": 1.0,
+     "ndcg@5": 0.792,
+     "pool_recall": 0.714,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.875,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Leather Flat Sandals for Women | Slip-On Casual Sandal with Comfortable Footbed & Durable Sole | Open Toe Everyday Footwear for Daily Outings, Ethnic & Western Outfits (Brown)",
+     "marketplace": "Amazon",
+     "url": "https://www.amazon.in/dp/B0H8Z3ZTWR",
+     "fars": 0.875,
+     "grade": 1
+    }
+   },
+   {
+    "query_id": 4,
+    "elapsed": 97.66,
+    "visual_query": true,
+    "pool_size": 256,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 97.662,
+     "attributed_s": 97.608,
+     "coverage": 0.999,
+     "stages": {
+      "scrape": {
+       "seconds": 33.251,
+       "calls": 3,
+       "items": 18,
+       "share": 0.34
+      },
+      "index": {
+       "seconds": 0.606,
+       "calls": 1,
+       "items": 0,
+       "share": 0.006
+      },
+      "gate": {
+       "seconds": 0.017,
+       "calls": 6,
+       "items": 425,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 6.153,
+       "calls": 3,
+       "items": 256,
+       "share": 0.063
+      },
+      "embed": {
+       "seconds": 25.862,
+       "calls": 3,
+       "items": 256,
+       "share": 0.265
+      },
+      "verify": {
+       "seconds": 25.474,
+       "calls": 2,
+       "items": 16,
+       "share": 0.261
+      },
+      "score": {
+       "seconds": 4.295,
+       "calls": 3,
+       "items": 256,
+       "share": 0.044
+      },
+      "explain": {
+       "seconds": 1.949,
+       "calls": 1,
+       "items": 3,
+       "share": 0.02
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 2,
+     "cache_hits": 0,
+     "cache_misses": 24,
+     "skipped_breaker": 8
+    },
+    "has_labels": true,
+    "labelled_total": 9,
+    "proxy": {
+     "hit@1": 0.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.111,
+     "recall@5": 0.333,
+     "recall@10": 0.333,
+     "precision@1": 1.0,
+     "precision@5": 0.6,
+     "precision@10": 0.3,
+     "mrr": 1.0,
+     "ndcg@5": 0.655,
+     "pool_recall": 0.667,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.822,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Roadster Men White Classic Regular Fit Cotton Casual Shirt",
+     "marketplace": "Myntra",
+     "url": "https://www.myntra.com/shirts/roadster/roadster-men-white-classic-regular-fit-cotton-casual-shirt/17091614/buy",
+     "fars": 0.822,
+     "grade": 2
+    }
+   },
+   {
+    "query_id": 5,
+    "elapsed": 35.02,
+    "visual_query": false,
+    "pool_size": 91,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 35.02,
+     "attributed_s": 35.006,
+     "coverage": 1.0,
+     "stages": {
+      "scrape": {
+       "seconds": 13.437,
+       "calls": 1,
+       "items": 6,
+       "share": 0.384
+      },
+      "gate": {
+       "seconds": 0.005,
+       "calls": 2,
+       "items": 130,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 2.81,
+       "calls": 1,
+       "items": 91,
+       "share": 0.08
+      },
+      "embed": {
+       "seconds": 18.73,
+       "calls": 1,
+       "items": 91,
+       "share": 0.535
+      },
+      "score": {
+       "seconds": 0.021,
+       "calls": 1,
+       "items": 91,
+       "share": 0.001
+      },
+      "explain": {
+       "seconds": 0.002,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 9,
+    "proxy": {
+     "hit@1": 0.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.111,
+     "recall@5": 0.222,
+     "recall@10": 0.333,
+     "precision@1": 1.0,
+     "precision@5": 0.4,
+     "precision@10": 0.3,
+     "mrr": 1.0,
+     "ndcg@5": 0.509,
+     "pool_recall": 0.889,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.994,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Libas Green Floral Saree With Unstitched Blouse Piece",
+     "marketplace": "Myntra",
+     "url": "https://www.myntra.com/sarees/libas/libas-green-floral-saree-with-unstitched-blouse-piece/41795214/buy",
+     "fars": 0.994,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 6,
+    "elapsed": 24.43,
+    "visual_query": false,
+    "pool_size": 115,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 24.433,
+     "attributed_s": 24.334,
+     "coverage": 0.996,
+     "stages": {
+      "scrape": {
+       "seconds": 6.869,
+       "calls": 1,
+       "items": 6,
+       "share": 0.281
+      },
+      "gate": {
+       "seconds": 0.009,
+       "calls": 2,
+       "items": 139,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 2.874,
+       "calls": 1,
+       "items": 115,
+       "share": 0.118
+      },
+      "embed": {
+       "seconds": 14.35,
+       "calls": 1,
+       "items": 115,
+       "share": 0.587
+      },
+      "score": {
+       "seconds": 0.23,
+       "calls": 1,
+       "items": 115,
+       "share": 0.009
+      },
+      "explain": {
+       "seconds": 0.004,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 7,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.0,
+     "recall@5": 0.286,
+     "recall@10": 0.571,
+     "precision@1": 0.0,
+     "precision@5": 0.4,
+     "precision@10": 0.4,
+     "mrr": 0.5,
+     "ndcg@5": 0.471,
+     "pool_recall": 0.714,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.912,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Solid Beige Cotton Linen Kurta and Pant co-ord Set Suitable for Lounge wear Casual wear Fusion wear",
+     "marketplace": "Amazon",
+     "url": "https://www.amazon.in/SATAV-Cotton-Kurta-Set-Suitable/dp/B0FJF9QNYV/ref=sr_1_101",
+     "fars": 0.912,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 7,
+    "elapsed": 53.29,
+    "visual_query": false,
+    "pool_size": 150,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 53.309,
+     "attributed_s": 53.165,
+     "coverage": 0.997,
+     "stages": {
+      "scrape": {
+       "seconds": 14.243,
+       "calls": 1,
+       "items": 6,
+       "share": 0.267
+      },
+      "gate": {
+       "seconds": 0.005,
+       "calls": 2,
+       "items": 189,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 6.355,
+       "calls": 1,
+       "items": 150,
+       "share": 0.119
+      },
+      "embed": {
+       "seconds": 32.391,
+       "calls": 1,
+       "items": 150,
+       "share": 0.608
+      },
+      "score": {
+       "seconds": 0.147,
+       "calls": 1,
+       "items": 150,
+       "share": 0.003
+      },
+      "explain": {
+       "seconds": 0.023,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 8,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.125,
+     "recall@5": 0.125,
+     "recall@10": 0.125,
+     "precision@1": 1.0,
+     "precision@5": 0.2,
+     "precision@10": 0.1,
+     "mrr": 1.0,
+     "ndcg@5": 0.416,
+     "pool_recall": 0.125,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.902,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "ADA Lavender & White Ethnic Motifs Embroidered Chikankari Handloom Kurti",
+     "marketplace": "Myntra",
+     "url": "https://www.myntra.com/kurtis/ada/ada-lavender--white-ethnic-motifs-embroidered-chikankari-handloom-kurti/16872612/buy",
+     "fars": 0.902,
+     "grade": 2
+    }
+   },
+   {
+    "query_id": 8,
+    "elapsed": 21.64,
+    "visual_query": false,
+    "pool_size": 93,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 21.648,
+     "attributed_s": 21.631,
+     "coverage": 0.999,
+     "stages": {
+      "scrape": {
+       "seconds": 9.011,
+       "calls": 1,
+       "items": 6,
+       "share": 0.416
+      },
+      "gate": {
+       "seconds": 0.005,
+       "calls": 2,
+       "items": 128,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 2.111,
+       "calls": 1,
+       "items": 93,
+       "share": 0.098
+      },
+      "embed": {
+       "seconds": 10.495,
+       "calls": 1,
+       "items": 93,
+       "share": 0.485
+      },
+      "score": {
+       "seconds": 0.008,
+       "calls": 1,
+       "items": 93,
+       "share": 0.0
+      },
+      "explain": {
+       "seconds": 0.001,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 5,
+    "proxy": {
+     "hit@1": 0.0,
+     "hit@5": 0.0,
+     "hit@10": 0.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 0.0,
+     "hit@10": 0.0,
+     "recall@1": 0.0,
+     "recall@5": 0.0,
+     "recall@10": 0.0,
+     "precision@1": 0.0,
+     "precision@5": 0.0,
+     "precision@10": 0.0,
+     "mrr": 0.0,
+     "ndcg@5": 0.0,
+     "pool_recall": 0.0,
+     "pool_hit": 0.0
+    },
+    "confidence": 1.0,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Carlton London",
+     "marketplace": "Amazon",
+     "url": "https://www.amazon.in/Carlton-London-Stylish-Backstap-Stiletto/dp/B0DD33LW54/ref=sr_1_52",
+     "fars": 1.0,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 9,
+    "elapsed": 112.23,
+    "visual_query": false,
+    "pool_size": 236,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 112.234,
+     "attributed_s": 112.209,
+     "coverage": 1.0,
+     "stages": {
+      "scrape": {
+       "seconds": 56.457,
+       "calls": 5,
+       "items": 30,
+       "share": 0.503
+      },
+      "gate": {
+       "seconds": 0.015,
+       "calls": 10,
+       "items": 824,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 10.264,
+       "calls": 5,
+       "items": 236,
+       "share": 0.091
+      },
+      "embed": {
+       "seconds": 45.411,
+       "calls": 5,
+       "items": 236,
+       "share": 0.405
+      },
+      "score": {
+       "seconds": 0.06,
+       "calls": 5,
+       "items": 236,
+       "share": 0.001
+      },
+      "explain": {
+       "seconds": 0.001,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 7,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.0,
+     "recall@5": 0.143,
+     "recall@10": 0.143,
+     "precision@1": 0.0,
+     "precision@5": 0.2,
+     "precision@10": 0.1,
+     "mrr": 0.333,
+     "ndcg@5": 0.057,
+     "pool_recall": 0.714,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.894,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "ROYAL KURTA Men Blue Empire Pure Cotton Kurta with Pyjamas & With Dupatta",
+     "marketplace": "Myntra",
+     "url": "https://www.myntra.com/kurta-sets/royal+kurta/royal-kurta-men-blue-empire-pure-cotton-kurta-with-pyjamas--with-dupatta/19240340/buy",
+     "fars": 0.894,
+     "grade": 0
+    }
+   },
+   {
+    "query_id": 10,
+    "elapsed": 17.94,
+    "visual_query": false,
+    "pool_size": 102,
+    "strategy": "ladder",
+    "retrieval_rounds": null,
+    "agent_trace": null,
+    "stages": {
+     "wall_clock_s": 17.942,
+     "attributed_s": 17.938,
+     "coverage": 1.0,
+     "stages": {
+      "scrape": {
+       "seconds": 8.624,
+       "calls": 1,
+       "items": 6,
+       "share": 0.481
+      },
+      "gate": {
+       "seconds": 0.004,
+       "calls": 2,
+       "items": 130,
+       "share": 0.0
+      },
+      "image_fetch": {
+       "seconds": 5.895,
+       "calls": 1,
+       "items": 102,
+       "share": 0.329
+      },
+      "embed": {
+       "seconds": 3.407,
+       "calls": 1,
+       "items": 102,
+       "share": 0.19
+      },
+      "score": {
+       "seconds": 0.009,
+       "calls": 1,
+       "items": 102,
+       "share": 0.0
+      },
+      "explain": {
+       "seconds": 0.0,
+       "calls": 1,
+       "items": 3,
+       "share": 0.0
+      }
+     }
+    },
+    "verify_cost": {
+     "api_calls": 0,
+     "cache_hits": 0,
+     "cache_misses": 0,
+     "skipped_breaker": 0
+    },
+    "has_labels": true,
+    "labelled_total": 7,
+    "proxy": {
+     "hit@1": 1.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0
+    },
+    "verified": {
+     "hit@1": 0.0,
+     "hit@5": 1.0,
+     "hit@10": 1.0,
+     "recall@1": 0.0,
+     "recall@5": 0.286,
+     "recall@10": 0.429,
+     "precision@1": 0.0,
+     "precision@5": 0.4,
+     "precision@10": 0.3,
+     "mrr": 0.333,
+     "ndcg@5": 0.304,
+     "pool_recall": 0.429,
+     "pool_hit": 1.0
+    },
+    "confidence": 0.91,
+    "pipeline_completed": 1.0,
+    "best_product": {
+     "title": "Women Bodycon Red Below Knee Dress",
+     "marketplace": "Flipkart",
+     "url": "https://www.flipkart.com/pinacolada-women-bodycon-red-below-knee-dress/p/itmab4ce1a037b39?pid=DREGN6PYMZZACUUX&lid=LSTDREGN6PYMZZACUUX1JH2TG&marketplace=FLIPKART&q=Women+red+Crepe+Bodycon+Dress&store=clo%2Fodx%2Fmaj%2Fjhy&srno=s_1_14&otracker=search&fm=organic&iid=6848386a-4303-4a68-adde-d739555322a9.DREGN6PYMZZACUUX.SEARCH&ppt=None&ppn=None&ssid=8w6md1pkio0000001785602272352&qH=337028d269f9bdf2&ov_redirect=true",
+     "fars": 0.91,
+     "grade": 0
+    }
+   }
+  ],
+  "details": "Evaluation ran live on 10 queries with real scraping and real visual comparisons.",
+  "staleness": {
+   "state": "stale",
+   "recorded_fingerprint": "0b0ff55e1f8e3f47",
+   "current_fingerprint": "730f5b01ddf7ee77",
+   "reason": "The ranking / retrieval code has changed since this run. These numbers describe a previous version of the pipeline."
+  }
+ }
+}
